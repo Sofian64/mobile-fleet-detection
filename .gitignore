@@ -1,0 +1,26 @@
+# Documents hors du dépôt (seul le code est partagé)
+*.pdf
+*.doc
+*.docx
+*.xls
+*.xlsx
+*.ppt
+*.pptx
+UML/
+CLAUDE.md
+
+# Réglages locaux de Claude Code
+.claude/
+
+# macOS
+.DS_Store
+
+# Fichiers temporaires Office
+~$*
+
+# Xcode : fichiers générés ou personnels
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+.build/
