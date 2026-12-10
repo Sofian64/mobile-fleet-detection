@@ -24,3 +24,6 @@ xcuserdata/
 DerivedData/
 build/
 .build/
+
+# Dépôt Git du binôme (consulté en local, jamais commité ici)
+mobile-fleet-detection/
