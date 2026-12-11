@@ -30,15 +30,39 @@ final class GPSViewModel {
     /// Tracked fleets, with a stable number (EXG-F-13).
     private(set) var trackedFleets: [TrackedFleet] = []
 
+    /// Bus line of the phone's own trip (identified even without a fleet).
+    private(set) var ownLine: LineIdentification = .unidentified
+
+    /// Bus line of each tracked fleet, by fleet number (EXG-F-18).
+    private(set) var fleetLines: [Int: LineIdentification] = [:]
+
+    /// Bus network shipped in the app (nil if the file could not be read).
+    let network: BusNetwork? = try? BusNetwork.loadBundled()
+
     private let source: GPSPositionSource
     private let recorder = CSVRecorder()
     private var preprocessor = PositionPreprocessor()
     private var tracker = FleetTracker()
     private var filter = PositionFilter()
     private let settings = DetectionSettings()
+    private let ownId = MobileIdentity.current()
+    private let identifier: LineIdentifier?
+
+    /// Cleaned positions of the line identification window (30 minutes).
+    private var history: [MobilePosition] = []
+
+    /// Time of the last line identification (position time, not the phone's clock).
+    private var lastIdentification: Date?
+
+    /// The line is identified every 10 s: often enough, and cheap for the battery.
+    private let identificationInterval: TimeInterval = 10
+
+    /// True while a line identification runs in the background.
+    private var isIdentifying = false
 
     init() {
-        source = GPSPositionSource(mobileId: MobileIdentity.current())
+        identifier = network.map { LineIdentifier(network: $0) }
+        source = GPSPositionSource(mobileId: ownId)
         isDenied = Self.isDenied(source.authorizationStatus)
         source.onAuthorizationChange = { [weak self] status in
             self?.isDenied = Self.isDenied(status)
@@ -96,6 +120,56 @@ final class GPSViewModel {
 
         detection = FleetDetector.detect(recentPositions, settings: settings)
         trackedFleets = tracker.update(with: detection)
+
+        identifyLines(after: position)
+    }
+
+    /// Identifies the bus line of the own trip and of each fleet, every 10 s (EXG-F-17).
+    private func identifyLines(after position: MobilePosition) {
+        guard let identifier else { return }
+        history.append(position)
+        let start = position.timestamp.addingTimeInterval(-identifier.settings.window)
+        history.removeAll { $0.timestamp < start }
+
+        if isIdentifying { return }          // the previous identification is still running
+        if let last = lastIdentification,
+           position.timestamp.timeIntervalSince(last) < identificationInterval {
+            return
+        }
+        lastIdentification = position.timestamp
+
+        // Positions to analyse, prepared here; the computation itself runs in the
+        // background (it can take about a second) so the screen never freezes.
+        let ownTrack = history.filter { $0.mobileId == ownId }
+        let fleetTracks = trackedFleets.map { fleet in
+            (id: fleet.id, positions: history.filter { Set(fleet.members).contains($0.mobileId) })
+        }
+        isIdentifying = true
+        Task.detached(priority: .utility) { [weak self] in
+            let own = identifier.identify(ownTrack)
+            var lines: [Int: LineIdentification] = [:]
+            for fleet in fleetTracks {
+                lines[fleet.id] = identifier.identify(fleet.positions)
+            }
+            await MainActor.run {
+                self?.ownLine = own
+                self?.fleetLines = lines
+                self?.isIdentifying = false
+            }
+        }
+    }
+
+    /// Route shape and color of every identified line (own trip and fleets), for the map.
+    var identifiedRoutes: [(id: String, points: [[Double]], color: String)] {
+        let identifications = [ownLine] + trackedFleets.compactMap { fleetLines[$0.id] }
+        var routes: [(id: String, points: [[Double]], color: String)] = []
+        for case .identified(let lineId, let variantId) in identifications {
+            guard !routes.contains(where: { $0.id == variantId }),
+                  let line = network?.lines.first(where: { $0.id == lineId }),
+                  let variant = line.variants.first(where: { $0.id == variantId }) else { continue }
+            routes.append((id: variantId, points: variant.points, color: line.color))
+        }
+        return routes
     }
 
     private static func isDenied(_ status: CLAuthorizationStatus) -> Bool {

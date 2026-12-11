@@ -11,13 +11,27 @@ struct ContentView: View {
         NavigationStack {
             List {
                 Section {
-                    FleetMapView(positions: model.latestPositions, fleets: model.trackedFleets)
+                    FleetMapView(positions: model.latestPositions, fleets: model.trackedFleets,
+                                 routes: model.identifiedRoutes)
                         .frame(height: 280)
                         .listRowInsets(EdgeInsets())
                 } header: {
                     Text("Map")
                 } footer: {
                     Text("Fleets detected: \(model.trackedFleets.count). One color per fleet, isolated mobiles in gray.")
+                }
+
+                Section {
+                    LabeledContent("My trip", value: LineFormatter.text(for: model.ownLine, in: model.network))
+                    ForEach(model.trackedFleets, id: \.id) { fleet in
+                        LabeledContent("Fleet \(fleet.id) (\(fleet.members.count) phones)",
+                                       value: LineFormatter.text(for: model.fleetLines[fleet.id] ?? .unidentified,
+                                                                 in: model.network))
+                    }
+                } header: {
+                    Text("Bus line")
+                } footer: {
+                    Text("Identified from the route shapes of the Compiègne network, after a few hundred meters on the bus.")
                 }
 
                 Section("GPS position") {
