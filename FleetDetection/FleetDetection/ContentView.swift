@@ -59,7 +59,7 @@ struct ContentView: View {
                 Button("Refuser", role: .cancel) {}
                 Button("Accepter") { model.start() }
             } message: {
-                Text("L'appli lit ta position, ta vitesse et ton cap tant qu'elle est ouverte. Elles sont enregistrées dans un fichier qui reste sur ton téléphone, avec un identifiant anonyme.")
+                Text("L'appli lit ta position, ta vitesse et ton cap jusqu'à ce que tu arrêtes la collecte, même écran verrouillé (une pastille bleue l'indique). Elles sont enregistrées dans un fichier qui reste sur ton téléphone, avec un identifiant anonyme.")
             }
         }
     }

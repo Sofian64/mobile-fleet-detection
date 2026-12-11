@@ -29,6 +29,11 @@ final class GPSPositionSource: NSObject, PositionSource, CLLocationManagerDelega
         manager.distanceFilter = kCLDistanceFilterNone   // toutes les mesures, même rapprochées
         manager.activityType = .automotiveNavigation     // véhicule sur route (bus)
         manager.pausesLocationUpdatesAutomatically = false   // ne jamais couper le GPS, même à l'arrêt
+        // Collecte en arrière-plan (V2) : le GPS continue écran verrouillé ou appli
+        // en arrière-plan, tant que la collecte n'est pas arrêtée. Nécessite le mode
+        // « location » dans UIBackgroundModes (FleetDetection-Info.plist).
+        manager.allowsBackgroundLocationUpdates = true
+        manager.showsBackgroundLocationIndicator = true  // pastille bleue : l'utilisateur sait que le GPS tourne
     }
 
     // MARK: - Contrat PositionSource

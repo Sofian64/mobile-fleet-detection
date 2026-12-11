@@ -5,5 +5,10 @@
 	<!-- Rend le dossier Documents de l'appli visible dans l'appli Fichiers (étape 5). -->
 	<key>UIFileSharingEnabled</key>
 	<true/>
+	<!-- Autorise la localisation quand l'appli est en arrière-plan ou l'écran verrouillé (étape 14). -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 </dict>
 </plist>

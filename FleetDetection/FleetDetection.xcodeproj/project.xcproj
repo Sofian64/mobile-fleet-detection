@@ -46,7 +46,7 @@
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "FleetDetection-Info.plist",
         "INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace": "YES",
-        "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": "Ta position, ta vitesse et ton cap servent à détecter les téléphones qui se déplacent ensemble, par exemple dans le même bus.",
+        "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": "Pendant la collecte, même écran verrouillé, ta position, ta vitesse et ton cap servent à détecter les téléphones qui se déplacent ensemble, par exemple dans le même bus.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
         "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
