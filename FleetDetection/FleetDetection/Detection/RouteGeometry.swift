@@ -18,6 +18,11 @@ nonisolated enum LocalMap {
         LocalPoint(x: (lon - originLon) * metersPerDegreeLon,
                    y: (lat - originLat) * metersPerDegree)
     }
+
+    /// The reverse: [latitude, longitude] of a point of the local map.
+    static func latLon(of p: LocalPoint) -> [Double] {
+        [originLat + p.y / metersPerDegree, originLon + p.x / metersPerDegreeLon]
+    }
 }
 
 /// Where a point falls on a route shape.
@@ -59,6 +64,54 @@ nonisolated struct RouteShape {
         let dx = max(minX - p.x, 0, p.x - maxX)
         let dy = max(minY - p.y, 0, p.y - maxY)
         return hypot(dx, dy)
+    }
+
+    /// Point located `distance` meters along the shape (clamped to its ends).
+    func point(along distance: Double) -> LocalPoint {
+        let d = min(max(distance, 0), length)
+        var i = 0
+        while i < points.count - 2 && cumulative[i + 1] < d { i += 1 }
+        let segment = cumulative[i + 1] - cumulative[i]
+        let t = segment == 0 ? 0 : (d - cumulative[i]) / segment
+        return LocalPoint(x: points[i].x + t * (points[i + 1].x - points[i].x),
+                          y: points[i].y + t * (points[i + 1].y - points[i].y))
+    }
+
+    /// Direction of the shape (degrees) `distance` meters along it.
+    func bearing(along distance: Double) -> Double {
+        let d = min(max(distance, 0), length)
+        var i = 0
+        while i < points.count - 2 && cumulative[i + 1] < d { i += 1 }
+        return Self.bearing(from: points[i], to: points[i + 1])
+    }
+
+    /// Does a point moving with heading `course` follow the shape?
+    /// True if ANY segment is close enough and goes the same way: on a street travelled
+    /// out and back, the nearest segment may be the one going the other way.
+    func fits(_ p: LocalPoint, course: Double, maxDistance: Double, maxCourseDifference: Double) -> Bool {
+        if boxDistance(to: p) > maxDistance { return false }          // quick skip
+        for i in 0..<(points.count - 1) {
+            let a = points[i], b = points[i + 1]
+            if Self.distance(from: p, toSegment: a, b) <= maxDistance,
+               FleetDetector.courseDifference(course, Self.bearing(from: a, to: b)) <= maxCourseDifference {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Direction from `a` to `b`, in degrees (0 = north, 90 = east).
+    private static func bearing(from a: LocalPoint, to b: LocalPoint) -> Double {
+        (atan2(b.x - a.x, b.y - a.y) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
+    }
+
+    /// Distance from `p` to segment [a, b].
+    private static func distance(from p: LocalPoint, toSegment a: LocalPoint, _ b: LocalPoint) -> Double {
+        let dx = b.x - a.x, dy = b.y - a.y
+        let lengthSquared = dx * dx + dy * dy
+        let t = lengthSquared == 0 ? 0
+            : min(1, max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared))
+        return hypot(a.x + t * dx - p.x, a.y + t * dy - p.y)
     }
 
     /// Closest spot of the shape to `p`: checks every segment and keeps the nearest.
