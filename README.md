@@ -161,6 +161,20 @@ always gives the same result.
 | EXG-EF-09 iOS 17 | Done | project target |
 | EXG-EF-10 Reproducibility | Done | sorting, no `Date()` in detection, seeded tests |
 
+## Data
+
+Bus lines and stops come from the GTFS feed of the TIC urban network
+(Agglomération de la Région de Compiègne), published on
+[transport.data.gouv.fr](https://transport.data.gouv.fr) under the
+[Licence Ouverte v2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/)
+(feed of 4 November 2026). `tools/gtfs_to_json.py` keeps only the line shapes
+and the stop order of each variant, without any timetable, in
+`FleetDetection/Resources/bus_lines.json`:
+
+```
+python3 tools/gtfs_to_json.py <unzipped GTFS folder> FleetDetection/Resources/bus_lines.json
+```
+
 ## Installing on an iPhone
 
 The app is signed with a free personal team; with a free account it must be
