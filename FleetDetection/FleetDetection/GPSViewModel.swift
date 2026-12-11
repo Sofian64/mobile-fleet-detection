@@ -1,7 +1,7 @@
 import CoreLocation
 import Observation
 
-/// Fait le lien entre l'écran et la source GPS.
+/// Fait le lien entre l'écran, la source GPS et le fichier CSV.
 /// `@Observable` : quand une propriété change, SwiftUI redessine l'écran tout seul.
 @Observable
 final class GPSViewModel {
@@ -9,13 +9,20 @@ final class GPSViewModel {
     /// Dernière position reçue (nil tant qu'il n'y en a pas).
     private(set) var lastPosition: MobilePosition?
 
-    /// Vrai entre « Démarrer » et « Arrêter ».
+    /// Vrai entre « Démarrer » et « Arrêter » la collecte.
     private(set) var isRunning = false
 
     /// Vrai si l'utilisateur a refusé la localisation dans iOS.
     private(set) var isDenied = false
 
+    /// Nom du fichier CSV en cours d'écriture (nil si pas de collecte).
+    private(set) var fileName: String?
+
+    /// Message d'erreur si le fichier n'a pas pu être créé.
+    private(set) var fileError: String?
+
     private let source: GPSPositionSource
+    private let recorder = CSVRecorder()
 
     init() {
         source = GPSPositionSource(mobileId: MobileIdentity.current())
@@ -25,16 +32,33 @@ final class GPSViewModel {
         }
     }
 
+    /// Démarre la collecte : nouveau fichier CSV, puis GPS (EXG-F-03).
     func start() {
+        do {
+            try recorder.start(at: Date())
+            fileName = recorder.fileName
+            fileError = nil
+        } catch {
+            fileError = "Impossible de créer le fichier : \(error.localizedDescription)"
+        }
         isRunning = true
         source.start { [weak self] position in
-            self?.lastPosition = position
+            self?.receive(position)
         }
     }
 
+    /// Arrête la collecte : plus de GPS, fichier fermé (EXG-F-04).
     func stop() {
         source.stop()
+        recorder.stop()
+        fileName = nil
         isRunning = false
+    }
+
+    /// À chaque nouvelle position : affichage, puis fichier.
+    private func receive(_ position: MobilePosition) {
+        lastPosition = position
+        recorder.append(position)
     }
 
     private static func isDenied(_ status: CLAuthorizationStatus) -> Bool {

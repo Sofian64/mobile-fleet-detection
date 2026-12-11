@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Écran principal (étape 4) : affiche la position GPS du téléphone.
+/// Écran principal : position GPS et collecte dans un fichier CSV.
 struct ContentView: View {
     @State private var model = GPSViewModel()
 
@@ -24,16 +24,22 @@ struct ContentView: View {
 
                 Section {
                     if model.isRunning {
-                        Button("Arrêter le GPS", role: .destructive) { model.stop() }
+                        Button("Arrêter la collecte", role: .destructive) { model.stop() }
                     } else {
-                        Button("Démarrer le GPS") { askingConsent = true }
+                        Button("Démarrer la collecte") { askingConsent = true }
                     }
+                } header: {
+                    Text("Collecte")
                 } footer: {
-                    if model.isDenied {
+                    if let error = model.fileError {
+                        Text(error).foregroundStyle(.red)
+                    } else if model.isDenied {
                         Text("Localisation refusée. Pour l'autoriser : Réglages > Confidentialité et sécurité > Service de localisation > FleetDetection.")
                             .foregroundStyle(.red)
                     } else if model.isRunning && model.lastPosition == nil {
                         Text("Recherche du signal GPS…")
+                    } else if let fileName = model.fileName {
+                        Text("Enregistrement dans \(fileName). Visible dans l'appli Fichiers > Sur mon iPhone > FleetDetection.")
                     }
                 }
             }
@@ -43,7 +49,7 @@ struct ContentView: View {
                 Button("Refuser", role: .cancel) {}
                 Button("Accepter") { model.start() }
             } message: {
-                Text("L'appli lit ta position, ta vitesse et ton cap tant qu'elle est ouverte. Les données restent sur ton téléphone et sont associées à un identifiant anonyme.")
+                Text("L'appli lit ta position, ta vitesse et ton cap tant qu'elle est ouverte. Elles sont enregistrées dans un fichier qui reste sur ton téléphone, avec un identifiant anonyme.")
             }
         }
     }
