@@ -24,6 +24,3 @@ xcuserdata/
 DerivedData/
 build/
 .build/
-
-# Teammate's Git repository (read locally, never committed here)
-mobile-fleet-detection/
