@@ -3,7 +3,7 @@ import Foundation
 /// Seuils du prétraitement (V2). Valeurs de départ, à ajuster.
 nonisolated struct PreprocessingSettings {
     var maxAccuracy = 50.0               // m : au-delà, la position est trop imprécise
-    var maxSpeed = 50.0                  // m/s (180 km/h) : au-delà, le déplacement est impossible
+    var maxSpeed = 100.0 / 3.6           // m/s (100 km/h) : au-delà, le déplacement est impossible pour un bus
     var minInterval: TimeInterval = 1    // s : en dessous, deux mesures sont trop proches pour juger un saut
     var maxInterval: TimeInterval = 10   // s : au-delà, la position précédente est trop ancienne pour juger
     var minDistanceForCourse = 2.0       // m : en dessous, le cap calculé ne serait que du bruit
@@ -13,7 +13,7 @@ nonisolated struct PreprocessingSettings {
 /// Il écarte les positions aberrantes :
 /// - précision annoncée trop faible (plus de 50 m) ;
 /// - déplacement impossible depuis la dernière position gardée du même mobile
-///   (plus de 180 km/h) ;
+///   (plus de 100 km/h) ;
 /// - position plus ancienne que la dernière gardée, ou en double.
 /// Puis il complète la vitesse et le cap absents à partir de la position précédente.
 /// Swift pur, sans horloge : on ne se fie qu'aux horodatages des positions.

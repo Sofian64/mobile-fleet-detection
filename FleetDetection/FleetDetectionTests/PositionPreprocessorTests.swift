@@ -32,6 +32,12 @@ final class PositionPreprocessorTests: XCTestCase {
         XCTAssertEqual(kept.map(\.timestamp.timeIntervalSince1970), [0, 3])
     }
 
+    /// Seuil de 100 km/h : 80 km/h (22 m en 1 s) est gardé, 120 km/h (33 m en 1 s) est écarté.
+    func testMaxSpeedIs100KmPerHour() {
+        XCTAssertEqual(PositionPreprocessor.clean([pos(t: 0), pos(t: 1, dLat: 0.0002)]).count, 2)
+        XCTAssertEqual(PositionPreprocessor.clean([pos(t: 0), pos(t: 1, dLat: 0.0003)]).count, 1)
+    }
+
     /// Après plus de 10 s, la position précédente est trop ancienne pour juger :
     /// un grand déplacement est accepté (sortie de tunnel, par exemple).
     func testJumpAfterLongGapIsKept() {
