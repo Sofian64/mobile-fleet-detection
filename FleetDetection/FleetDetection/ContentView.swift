@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Écran principal : position GPS et collecte dans un fichier CSV.
+/// Écran principal : position GPS, collecte dans un fichier CSV et carte des flottes.
 struct ContentView: View {
     @State private var model = GPSViewModel()
 
@@ -10,6 +10,16 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    FleetMapView(positions: model.latestPositions, detection: model.detection)
+                        .frame(height: 280)
+                        .listRowInsets(EdgeInsets())
+                } header: {
+                    Text("Carte")
+                } footer: {
+                    Text("Flottes détectées : \(model.detection.fleets.count). Une couleur par flotte, mobiles isolés en gris.")
+                }
+
                 Section("Position GPS") {
                     let position = model.lastPosition
                     LabeledContent("Latitude",

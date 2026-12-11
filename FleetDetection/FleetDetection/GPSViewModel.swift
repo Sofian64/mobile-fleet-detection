@@ -1,7 +1,7 @@
 import CoreLocation
 import Observation
 
-/// Fait le lien entre l'écran, la source GPS et le fichier CSV.
+/// Fait le lien entre l'écran, la source GPS, le fichier CSV et la détection.
 /// `@Observable` : quand une propriété change, SwiftUI redessine l'écran tout seul.
 @Observable
 final class GPSViewModel {
@@ -21,8 +21,15 @@ final class GPSViewModel {
     /// Message d'erreur si le fichier n'a pas pu être créé.
     private(set) var fileError: String?
 
+    /// Positions récentes, transmises à la détection (EXG-F-05).
+    private(set) var recentPositions: [MobilePosition] = []
+
+    /// Dernier résultat de la détection.
+    private(set) var detection = DetectionResult(fleets: [], isolated: [])
+
     private let source: GPSPositionSource
     private let recorder = CSVRecorder()
+    private let settings = DetectionSettings()
 
     init() {
         source = GPSPositionSource(mobileId: MobileIdentity.current())
@@ -55,10 +62,26 @@ final class GPSViewModel {
         isRunning = false
     }
 
-    /// À chaque nouvelle position : affichage, puis fichier.
+    /// Dernière position de chaque mobile, triée par identifiant (pour la carte).
+    var latestPositions: [MobilePosition] {
+        var latest: [String: MobilePosition] = [:]
+        for position in recentPositions {
+            latest[position.mobileId] = position     // les plus récentes sont à la fin
+        }
+        return latest.keys.sorted().map { latest[$0]! }
+    }
+
+    /// À chaque nouvelle position : affichage, fichier, puis détection.
     private func receive(_ position: MobilePosition) {
         lastPosition = position
         recorder.append(position)
+
+        // On ne garde que les positions de la fenêtre temporelle de la détection.
+        recentPositions.append(position)
+        let start = position.timestamp.addingTimeInterval(-settings.window)
+        recentPositions.removeAll { $0.timestamp < start }
+
+        detection = FleetDetector.detect(recentPositions, settings: settings)
     }
 
     private static func isDenied(_ status: CLAuthorizationStatus) -> Bool {
