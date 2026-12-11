@@ -11,13 +11,13 @@ struct ContentView: View {
         NavigationStack {
             List {
                 Section {
-                    FleetMapView(positions: model.latestPositions, detection: model.detection)
+                    FleetMapView(positions: model.latestPositions, fleets: model.trackedFleets)
                         .frame(height: 280)
                         .listRowInsets(EdgeInsets())
                 } header: {
                     Text("Carte")
                 } footer: {
-                    Text("Flottes détectées : \(model.detection.fleets.count). Une couleur par flotte, mobiles isolés en gris.")
+                    Text("Flottes détectées : \(model.trackedFleets.count). Une couleur par flotte, mobiles isolés en gris.")
                 }
 
                 Section("Position GPS") {

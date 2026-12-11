@@ -27,9 +27,13 @@ final class GPSViewModel {
     /// Dernier résultat de la détection.
     private(set) var detection = DetectionResult(fleets: [], isolated: [])
 
+    /// Flottes suivies, avec un numéro stable (EXG-F-13).
+    private(set) var trackedFleets: [TrackedFleet] = []
+
     private let source: GPSPositionSource
     private let recorder = CSVRecorder()
     private var preprocessor = PositionPreprocessor()
+    private var tracker = FleetTracker()
     private let settings = DetectionSettings()
 
     init() {
@@ -87,6 +91,7 @@ final class GPSViewModel {
         recentPositions.removeAll { $0.timestamp < start }
 
         detection = FleetDetector.detect(recentPositions, settings: settings)
+        trackedFleets = tracker.update(with: detection)
     }
 
     private static func isDenied(_ status: CLAuthorizationStatus) -> Bool {
