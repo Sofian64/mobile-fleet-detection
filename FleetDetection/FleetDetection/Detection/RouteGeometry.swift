@@ -100,6 +100,31 @@ nonisolated struct RouteShape {
         return false
     }
 
+    /// Distance along the shape of the closest segment that goes the same way as `course`
+    /// and is not behind `minAlong`: used to follow a bus along its route, even when the
+    /// route uses the same street twice. Nil if no segment is close enough.
+    func locate(_ p: LocalPoint, course: Double?, minAlong: Double = 0,
+                maxDistance: Double = 30, maxCourseDifference: Double = 60) -> Double? {
+        if boxDistance(to: p) > maxDistance { return nil }
+        var best: (distance: Double, along: Double)?
+        for i in 0..<(points.count - 1) where cumulative[i + 1] >= minAlong {
+            let a = points[i], b = points[i + 1]
+            if let course, FleetDetector.courseDifference(course, Self.bearing(from: a, to: b)) > maxCourseDifference {
+                continue
+            }
+            let dx = b.x - a.x, dy = b.y - a.y
+            let lengthSquared = dx * dx + dy * dy
+            let t = lengthSquared == 0 ? 0
+                : min(1, max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared))
+            let distance = hypot(a.x + t * dx - p.x, a.y + t * dy - p.y)
+            let along = cumulative[i] + t * sqrt(lengthSquared)
+            if distance <= maxDistance && along >= minAlong && distance < (best?.distance ?? .infinity) {
+                best = (distance, along)
+            }
+        }
+        return best?.along
+    }
+
     /// Direction from `a` to `b`, in degrees (0 = north, 90 = east).
     private static func bearing(from a: LocalPoint, to b: LocalPoint) -> Double {
         (atan2(b.x - a.x, b.y - a.y) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
