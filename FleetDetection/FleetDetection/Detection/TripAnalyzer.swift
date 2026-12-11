@@ -44,6 +44,14 @@ nonisolated struct TripProgress: Equatable {
     let time: Date                 // time of that position
 }
 
+/// Expected arrival of the bus at a coming stop (EXG-F-23).
+nonisolated struct StopArrival: Equatable {
+    let stopId: String
+    let stopName: String
+    let time: Date                 // expected time the bus reaches the stop
+    let seconds: Double            // s: from the bus's last known position
+}
+
 /// Thresholds of the trip analysis. Starting values, to be tuned.
 nonisolated struct TripSettings {
     var haltSpeed = 1.0                    // m/s: below this the bus is stopped…
@@ -107,5 +115,37 @@ nonisolated enum TripAnalyzer {
                                         halted: false))
         }
         return TripProgress(passages: passages, along: last.along, time: last.time)
+    }
+
+    /// Expected arrival at the next `count` stops (EXG-F-23, local version): the rest of the
+    /// current segment, then the learned travel times of the following segments.
+    static func arrivals(after progress: TripProgress, on route: VariantRoute, times: TravelTimes,
+                         count: Int = 3, settings: TripSettings = TripSettings()) -> [StopArrival] {
+        guard let next = route.stopAlongs.firstIndex(where: { $0 > progress.along }) else { return [] }
+
+        func segmentTime(to index: Int) -> Double {
+            guard index > 0 else { return (route.stopAlongs[0] - progress.along) / settings.defaultSpeed }
+            return times.estimate(lineId: route.lineId, from: route.stops[index - 1].id, to: route.stops[index].id,
+                                  distance: route.stopAlongs[index] - route.stopAlongs[index - 1],
+                                  defaultSpeed: settings.defaultSpeed)
+        }
+
+        // Part of the current segment still to travel (between 0 and 1).
+        var seconds: Double
+        if next == 0 {
+            seconds = segmentTime(to: 0)
+        } else {
+            let segment = route.stopAlongs[next] - route.stopAlongs[next - 1]
+            let remaining = segment > 0 ? (route.stopAlongs[next] - progress.along) / segment : 0
+            seconds = remaining * segmentTime(to: next)
+        }
+
+        var arrivals: [StopArrival] = []
+        for index in next..<min(next + count, route.stops.count) {
+            if index > next { seconds += segmentTime(to: index) }
+            arrivals.append(StopArrival(stopId: route.stops[index].id, stopName: route.stops[index].name,
+                                        time: progress.time.addingTimeInterval(seconds), seconds: seconds))
+        }
+        return arrivals
     }
 }

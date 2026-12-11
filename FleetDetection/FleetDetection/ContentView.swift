@@ -23,15 +23,21 @@ struct ContentView: View {
 
                 Section {
                     LabeledContent("My trip", value: LineFormatter.text(for: model.ownLine, in: model.network))
+                    ForEach(model.ownArrivals, id: \.stopId) { arrival in
+                        LabeledContent("  → \(arrival.stopName)", value: LineFormatter.arrival(arrival.seconds))
+                    }
                     ForEach(model.trackedFleets, id: \.id) { fleet in
                         LabeledContent("Fleet \(fleet.id) (\(fleet.members.count) phones)",
                                        value: LineFormatter.text(for: model.fleetLines[fleet.id] ?? .unidentified,
                                                                  in: model.network))
+                        ForEach(model.fleetArrivals[fleet.id] ?? [], id: \.stopId) { arrival in
+                            LabeledContent("  → \(arrival.stopName)", value: LineFormatter.arrival(arrival.seconds))
+                        }
                     }
                 } header: {
                     Text("Bus line")
                 } footer: {
-                    Text("Identified from the route shapes of the Compiègne network, after a few hundred meters on the bus.")
+                    Text("Identified from the route shapes of the Compiègne network, after a few hundred meters on the bus. Times to the next stops are learned from previous trips, without any timetable.")
                 }
 
                 Section("GPS position") {

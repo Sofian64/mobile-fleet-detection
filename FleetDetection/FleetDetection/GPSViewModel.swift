@@ -36,6 +36,18 @@ final class GPSViewModel {
     /// Bus line of each tracked fleet, by fleet number (EXG-F-18).
     private(set) var fleetLines: [Int: LineIdentification] = [:]
 
+    /// Expected arrival of the own bus at the next stops (EXG-F-23).
+    private(set) var ownArrivals: [StopArrival] = []
+
+    /// Expected arrival of each fleet at its next stops, by fleet number.
+    private(set) var fleetArrivals: [Int: [StopArrival]] = [:]
+
+    /// Travel times learned from observed trips, kept on the phone (EXG-F-22).
+    private var travelTimes = TravelTimes.load()
+
+    /// Time of the last passage already recorded, per trip ("own" or fleet number).
+    private var lastRecorded: [String: Date] = [:]
+
     /// Bus network shipped in the app (nil if the file could not be read).
     let network: BusNetwork? = try? BusNetwork.loadBundled()
 
@@ -145,18 +157,56 @@ final class GPSViewModel {
             (id: fleet.id, positions: history.filter { Set(fleet.members).contains($0.mobileId) })
         }
         isIdentifying = true
+        let network = self.network
         Task.detached(priority: .utility) { [weak self] in
             let own = identifier.identify(ownTrack)
+            let ownTrip = Self.trip(of: ownTrack, line: own, network: network)
             var lines: [Int: LineIdentification] = [:]
+            var fleetTrips: [Int: (route: VariantRoute, progress: TripProgress)] = [:]
             for fleet in fleetTracks {
                 lines[fleet.id] = identifier.identify(fleet.positions)
+                fleetTrips[fleet.id] = Self.trip(of: fleet.positions, line: lines[fleet.id]!, network: network)
             }
             await MainActor.run {
-                self?.ownLine = own
-                self?.fleetLines = lines
-                self?.isIdentifying = false
+                self?.apply(own: own, ownTrip: ownTrip, lines: lines, fleetTrips: fleetTrips)
             }
         }
+    }
+
+    /// Route and progress of a trip whose line is identified (EXG-F-20, F-21).
+    nonisolated private static func trip(of positions: [MobilePosition], line: LineIdentification,
+                                         network: BusNetwork?) -> (route: VariantRoute, progress: TripProgress)? {
+        guard case .identified(let lineId, let variantId) = line, let network,
+              let route = VariantRoute(lineId: lineId, variantId: variantId, network: network),
+              let progress = TripAnalyzer.progress(of: positions, on: route) else { return nil }
+        return (route, progress)
+    }
+
+    /// Shows the results, learns the travel times and computes the expected arrivals.
+    private func apply(own: LineIdentification, ownTrip: (route: VariantRoute, progress: TripProgress)?,
+                       lines: [Int: LineIdentification],
+                       fleetTrips: [Int: (route: VariantRoute, progress: TripProgress)]) {
+        ownLine = own
+        fleetLines = lines
+        isIdentifying = false
+
+        // Learning (EXG-F-22): the own trip, and the fleets the phone is not part of
+        // (otherwise the same bus would be counted twice).
+        var changed = false
+        func learn(_ trip: (route: VariantRoute, progress: TripProgress), key: String) {
+            let before = lastRecorded[key]
+            lastRecorded[key] = travelTimes.record(trip.progress, lineId: trip.route.lineId, after: before)
+            changed = changed || lastRecorded[key] != before
+        }
+        if let ownTrip { learn(ownTrip, key: "own") }
+        for fleet in trackedFleets where !fleet.members.contains(ownId) {
+            if let trip = fleetTrips[fleet.id] { learn(trip, key: "fleet-\(fleet.id)") }
+        }
+        if changed { try? travelTimes.save() }
+
+        // Expected arrivals at the next stops (EXG-F-23).
+        ownArrivals = ownTrip.map { TripAnalyzer.arrivals(after: $0.progress, on: $0.route, times: travelTimes) } ?? []
+        fleetArrivals = fleetTrips.mapValues { TripAnalyzer.arrivals(after: $0.progress, on: $0.route, times: travelTimes) }
     }
 
     /// Route shape and color of every identified line (own trip and fleets), for the map.

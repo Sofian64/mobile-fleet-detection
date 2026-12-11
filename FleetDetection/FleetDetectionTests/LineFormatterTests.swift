@@ -15,6 +15,11 @@ final class LineFormatterTests: XCTestCase {
         XCTAssertEqual(LineFormatter.text(for: .ambiguous(lineIds: ["4", "D2"]), in: network), "Line 4 or D2")
     }
 
+    func testArrivalTime() {
+        XCTAssertEqual(LineFormatter.arrival(25), "< 1 min")
+        XCTAssertEqual(LineFormatter.arrival(150), "3 min")
+    }
+
     func testUnidentified() {
         XCTAssertEqual(LineFormatter.text(for: .unidentified, in: network), "Line not identified")
     }

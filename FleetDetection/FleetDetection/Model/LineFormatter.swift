@@ -16,4 +16,9 @@ nonisolated enum LineFormatter {
             return "Line not identified"
         }
     }
+
+    /// Time before reaching a stop, rounded to the minute (EXG-F-25).
+    static func arrival(_ seconds: Double) -> String {
+        seconds < 60 ? "< 1 min" : "\(Int((seconds / 60).rounded())) min"
+    }
 }
