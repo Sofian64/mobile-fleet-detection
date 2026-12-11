@@ -1,17 +1,17 @@
 import Foundation
 
-/// Réglages du filtre de Kalman. Valeurs de départ, à ajuster.
+/// Kalman filter settings. Starting values, to be tuned.
 nonisolated struct FilterSettings {
-    var accelerationNoise = 1.0         // m/s² : accélération imprévue typique d'un bus
-    var velocityNoise = 1.0             // m/s : incertitude de la vitesse mesurée (vitesse + cap)
-    var defaultAccuracy = 10.0          // m : précision supposée quand le GPS ne la donne pas
-    var maxGap: TimeInterval = 10       // s : au-delà, on repart de zéro pour ce mobile
-    var minSpeedForCourse = 0.5         // m/s : en dessous, le cap filtré n'a pas de sens
+    var accelerationNoise = 1.0         // m/s²: typical unexpected acceleration of a bus
+    var velocityNoise = 1.0             // m/s: uncertainty of the measured velocity (speed + heading)
+    var defaultAccuracy = 10.0          // m: assumed accuracy when the GPS does not report one
+    var maxGap: TimeInterval = 10       // s: beyond this, the filter restarts for this mobile
+    var minSpeedForCourse = 0.5         // m/s: below this, a filtered heading is meaningless
 }
 
-/// Filtre de Kalman sur un axe (est ou nord), en mètres.
-/// État : position `p` et vitesse `v` ; incertitudes : matrice de covariance
-/// symétrique 2×2 [[pp, pv], [pv, vv]].
+/// Kalman filter on one axis (east or north), in meters.
+/// State: position `p` and velocity `v`; uncertainties: symmetric 2×2
+/// covariance matrix [[pp, pv], [pv, vv]].
 nonisolated struct KalmanAxis {
     var p: Double
     var v: Double
@@ -19,8 +19,8 @@ nonisolated struct KalmanAxis {
     var pv: Double
     var vv: Double
 
-    /// Prédiction : on avance de `dt` secondes à vitesse constante,
-    /// et l'incertitude grandit selon `q` (variance de l'accélération imprévue).
+    /// Prediction: move forward `dt` seconds at constant velocity;
+    /// the uncertainty grows according to `q` (variance of the unexpected acceleration).
     mutating func predict(dt: Double, q: Double) {
         p += v * dt
         let newPP = pp + 2 * dt * pv + dt * dt * vv + q * dt * dt * dt * dt / 4
@@ -29,10 +29,10 @@ nonisolated struct KalmanAxis {
         pp = newPP; pv = newPV; vv = newVV
     }
 
-    /// Correction avec une position mesurée `z`, de variance `r`.
+    /// Correction with a measured position `z` of variance `r`.
     mutating func update(position z: Double, variance r: Double) {
         let s = pp + r
-        let kp = pp / s, kv = pv / s           // gains : poids donné à la mesure
+        let kp = pp / s, kv = pv / s           // gains: weight given to the measurement
         let error = z - p
         p += kp * error
         v += kv * error
@@ -42,7 +42,7 @@ nonisolated struct KalmanAxis {
         pp = newPP; pv = newPV; vv = newVV
     }
 
-    /// Correction avec une vitesse mesurée `z`, de variance `r`.
+    /// Correction with a measured velocity `z` of variance `r`.
     mutating func update(velocity z: Double, variance r: Double) {
         let s = vv + r
         let kp = pv / s, kv = vv / s
@@ -56,15 +56,15 @@ nonisolated struct KalmanAxis {
     }
 }
 
-/// Filtre de Kalman des positions de chaque mobile (précision, V2).
-/// Il combine la position, la vitesse et le cap mesurés, en donnant plus de poids
-/// aux mesures précises, et suppose un déplacement à vitesse presque constante.
-/// Swift pur et déterministe : seuls les horodatages des positions comptent.
+/// Kalman filter of each mobile's positions (accuracy, V2).
+/// It combines the measured position, speed and heading, giving more weight
+/// to accurate measurements, and assumes a nearly constant velocity.
+/// Pure Swift and deterministic: only position timestamps matter.
 nonisolated struct PositionFilter {
     var settings = FilterSettings()
 
-    /// État du filtre pour un mobile, dans un repère local en mètres
-    /// centré sur sa première position (x vers l'est, y vers le nord).
+    /// Filter state for one mobile, in a local frame in meters
+    /// centered on its first position (x towards east, y towards north).
     private struct MobileState {
         let originLat: Double
         let originLon: Double
@@ -82,16 +82,16 @@ nonisolated struct PositionFilter {
     private static let earthRadius = 6_371_000.0
     private static let metersPerDegree = earthRadius * .pi / 180
 
-    /// Filtre une position et renvoie la position corrigée.
+    /// Filters a position and returns the corrected position.
     mutating func process(_ position: MobilePosition) -> MobilePosition {
-        let r = pow(position.accuracy ?? settings.defaultAccuracy, 2)    // variance de la position
-        let rv = pow(settings.velocityNoise, 2)                          // variance de la vitesse
-        let velocity = velocity(of: position)                       // (est, nord) ou nil
+        let r = pow(position.accuracy ?? settings.defaultAccuracy, 2)    // position variance
+        let rv = pow(settings.velocityNoise, 2)                          // velocity variance
+        let velocity = velocity(of: position)                            // (east, north) or nil
 
         guard var state = states[position.mobileId],
               case let dt = position.timestamp.timeIntervalSince(state.lastTime),
               dt > 0, dt <= settings.maxGap else {
-            // Première position, ou trop longtemps sans nouvelles : on repart de la mesure.
+            // First position, or no news for too long: restart from the measurement.
             let unknownVelocityVariance = 100.0                          // (10 m/s)²
             states[position.mobileId] = MobileState(
                 originLat: position.latitude,
@@ -104,12 +104,12 @@ nonisolated struct PositionFilter {
             return position
         }
 
-        // Mesure convertie en mètres dans le repère local du mobile.
+        // Measurement converted to meters in the mobile's local frame.
         let metersPerDegreeLon = Self.metersPerDegree * cos(state.originLat * .pi / 180)
         let measuredEast = (position.longitude - state.originLon) * metersPerDegreeLon
         let measuredNorth = (position.latitude - state.originLat) * Self.metersPerDegree
 
-        // 1. Prédiction, 2. correction par la position, 3. par la vitesse si connue.
+        // 1. Prediction, 2. correction by the position, 3. by the velocity if known.
         let q = pow(settings.accelerationNoise, 2)
         state.east.predict(dt: dt, q: q)
         state.north.predict(dt: dt, q: q)
@@ -122,7 +122,7 @@ nonisolated struct PositionFilter {
         state.lastTime = position.timestamp
         states[position.mobileId] = state
 
-        // Retour en latitude, longitude, vitesse et cap.
+        // Back to latitude, longitude, speed and heading.
         let speed = hypot(state.east.v, state.north.v)
         let course = speed >= settings.minSpeedForCourse
             ? (atan2(state.east.v, state.north.v) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
@@ -134,12 +134,12 @@ nonisolated struct PositionFilter {
             longitude: state.originLon + state.east.p / metersPerDegreeLon,
             speed: speed,
             course: course,
-            accuracy: sqrt(max(state.east.pp, state.north.pp))           // précision estimée, en m
+            accuracy: sqrt(max(state.east.pp, state.north.pp))           // estimated accuracy, in m
         )
     }
 
-    /// Vitesse mesurée décomposée en (est, nord), si la vitesse et le cap sont connus.
-    /// Vitesse quasi nulle sans cap : le mobile est à l'arrêt, vitesse (0, 0).
+    /// Measured velocity split into (east, north), if speed and heading are known.
+    /// Near-zero speed without a heading: the mobile is still, velocity (0, 0).
     private func velocity(of p: MobilePosition) -> (east: Double, north: Double)? {
         guard let speed = p.speed else { return nil }
         guard let course = p.course else {
@@ -149,7 +149,7 @@ nonisolated struct PositionFilter {
         return (east: speed * sin(rad), north: speed * cos(rad))
     }
 
-    /// Filtre toute une liste, triée par horodatage puis par identifiant (EXG-EF-10).
+    /// Filters a whole list, sorted by timestamp then identifier (EXG-EF-10).
     static func smooth(_ positions: [MobilePosition],
                        settings: FilterSettings = FilterSettings()) -> [MobilePosition] {
         let sorted = positions.sorted {

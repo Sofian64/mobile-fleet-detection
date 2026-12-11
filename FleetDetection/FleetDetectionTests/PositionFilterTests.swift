@@ -1,14 +1,14 @@
 import XCTest
 @testable import FleetDetection
 
-/// Tests du filtre de Kalman : il doit rapprocher les positions de la réalité.
+/// Kalman filter tests: it must bring positions closer to reality.
 final class PositionFilterTests: XCTestCase {
 
     private let metersPerDegree = 6_371_000.0 * .pi / 180
     private let lat0 = 49.4179, lon0 = 2.8261
 
-    /// Trajet réel : vers le nord-est (cap 45°) à `speed` m/s.
-    /// Mesures : bruit GPS de ±`noise` m sur la position, ±0,5 m/s et ±5° sur la vitesse et le cap.
+    /// Real trip: towards the north-east (heading 45°) at `speed` m/s.
+    /// Measurements: GPS noise of ±`noise` m on the position, ±0.5 m/s and ±5° on speed and heading.
     private func trip(speed: Double, noise: Double, seconds: Int, seed: UInt64)
         -> (truth: [(north: Double, east: Double)], measured: [MobilePosition]) {
         var rng = SeededGenerator(seed: seed)
@@ -30,8 +30,8 @@ final class PositionFilterTests: XCTestCase {
         return (truth, measured)
     }
 
-    /// Erreur moyenne (m) entre les positions et la réalité, en ignorant les 5 premières
-    /// secondes, le temps que le filtre se stabilise.
+    /// Mean error (m) between positions and reality, ignoring the first 5 seconds
+    /// while the filter settles.
     private func meanError(_ positions: [MobilePosition], _ truth: [(north: Double, east: Double)]) -> Double {
         let lonFactor = metersPerDegree * cos(lat0 * .pi / 180)
         let errors = zip(positions, truth).dropFirst(5).map { p, real in
@@ -41,15 +41,15 @@ final class PositionFilterTests: XCTestCase {
         return errors.reduce(0, +) / Double(errors.count)
     }
 
-    /// Bus à 10 m/s, bruit de ±10 m : le filtre divise l'erreur au moins par 2.
+    /// Bus at 10 m/s, ±10 m noise: the filter at least halves the error.
     func testFilterReducesErrorWhileMoving() {
         let (truth, measured) = trip(speed: 10, noise: 10, seconds: 60, seed: 1)
         let raw = meanError(measured, truth)
         let filtered = meanError(PositionFilter.smooth(measured), truth)
-        XCTAssertLessThan(filtered, raw / 2, "brut \(raw) m, filtré \(filtered) m")
+        XCTAssertLessThan(filtered, raw / 2, "raw \(raw) m, filtered \(filtered) m")
     }
 
-    /// Mobile immobile, bruit de ±10 m : le filtre réduit aussi l'erreur.
+    /// Still mobile, ±10 m noise: the filter also reduces the error.
     func testFilterReducesErrorWhenStill() {
         let (truth, measured) = trip(speed: 0, noise: 10, seconds: 60, seed: 2)
         let still = measured.map {
@@ -59,7 +59,7 @@ final class PositionFilterTests: XCTestCase {
         XCTAssertLessThan(meanError(PositionFilter.smooth(still), truth), meanError(still, truth) / 2)
     }
 
-    /// La vitesse et le cap filtrés restent proches de la réalité (10 m/s, 45°).
+    /// Filtered speed and heading stay close to reality (10 m/s, 45°).
     func testFilteredSpeedAndCourse() {
         let (_, measured) = trip(speed: 10, noise: 10, seconds: 60, seed: 3)
         let last = PositionFilter.smooth(measured).last!
@@ -67,20 +67,20 @@ final class PositionFilterTests: XCTestCase {
         XCTAssertEqual(last.course!, 45, accuracy: 3)
     }
 
-    /// La première position d'un mobile est renvoyée telle quelle.
+    /// The first position of a mobile is returned unchanged.
     func testFirstPositionIsUnchanged() {
         let (_, measured) = trip(speed: 10, noise: 10, seconds: 1, seed: 4)
         XCTAssertEqual(PositionFilter.smooth(measured), measured)
     }
 
-    /// Après plus de 10 s sans nouvelles, le filtre repart de la mesure.
+    /// After more than 10 s without news, the filter restarts from the measurement.
     func testRestartsAfterLongGap() {
         let (_, measured) = trip(speed: 10, noise: 10, seconds: 30, seed: 5)
         let withGap = Array(measured[0..<5]) + [measured[25]]
         XCTAssertEqual(PositionFilter.smooth(withGap).last, measured[25])
     }
 
-    /// Chaque mobile a son propre filtre.
+    /// Each mobile has its own filter.
     func testMobilesAreFilteredSeparately() {
         let (_, a) = trip(speed: 10, noise: 10, seconds: 10, seed: 6)
         let b = a.map { MobilePosition(mobileId: "B", timestamp: $0.timestamp, latitude: $0.latitude + 0.01,
@@ -91,7 +91,7 @@ final class PositionFilterTests: XCTestCase {
         XCTAssertEqual(filtered.filter { $0.mobileId == "A" }, onlyA)
     }
 
-    /// Même résultat quel que soit l'ordre d'arrivée (EXG-EF-10).
+    /// Same result whatever the arrival order (EXG-EF-10).
     func testResultDoesNotDependOnInputOrder() {
         let (_, measured) = trip(speed: 10, noise: 10, seconds: 20, seed: 7)
         XCTAssertEqual(PositionFilter.smooth(measured), PositionFilter.smooth(measured.reversed()))

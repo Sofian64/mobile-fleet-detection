@@ -1,10 +1,10 @@
-/// Contrat commun à toutes les sources de positions
-/// (GPS réel, simulateur, plus tard serveur ou Firebase).
-/// La détection ne connaît que ce contrat, pas la source réelle.
+/// Common contract for all position sources
+/// (real GPS, simulator, later a server or Firebase).
+/// The detection only knows this contract, not the actual source.
 protocol PositionSource {
-    /// Démarre la source. `onPosition` est appelée à chaque nouvelle position.
+    /// Starts the source. `onPosition` is called for each new position.
     func start(onPosition: @escaping (MobilePosition) -> Void)
 
-    /// Arrête la source : plus aucune position n'est envoyée.
+    /// Stops the source: no more positions are sent.
     func stop()
 }

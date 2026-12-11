@@ -1,33 +1,33 @@
 import CoreLocation
 import Observation
 
-/// Fait le lien entre l'écran, la source GPS, le fichier CSV et la détection.
-/// `@Observable` : quand une propriété change, SwiftUI redessine l'écran tout seul.
+/// Links the screen, the GPS source, the CSV file and the detection.
+/// `@Observable`: when a property changes, SwiftUI redraws the screen by itself.
 @Observable
 final class GPSViewModel {
 
-    /// Dernière position reçue (nil tant qu'il n'y en a pas).
+    /// Last position received (nil until there is one).
     private(set) var lastPosition: MobilePosition?
 
-    /// Vrai entre « Démarrer » et « Arrêter » la collecte.
+    /// True between "Start" and "Stop" collection.
     private(set) var isRunning = false
 
-    /// Vrai si l'utilisateur a refusé la localisation dans iOS.
+    /// True if the user denied location access in iOS.
     private(set) var isDenied = false
 
-    /// Nom du fichier CSV en cours d'écriture (nil si pas de collecte).
+    /// Name of the CSV file being written (nil if no collection).
     private(set) var fileName: String?
 
-    /// Message d'erreur si le fichier n'a pas pu être créé.
+    /// Error message if the file could not be created.
     private(set) var fileError: String?
 
-    /// Positions récentes, nettoyées, transmises à la détection (EXG-F-05).
+    /// Recent, cleaned positions passed to the detection (EXG-F-05).
     private(set) var recentPositions: [MobilePosition] = []
 
-    /// Dernier résultat de la détection.
+    /// Latest detection result.
     private(set) var detection = DetectionResult(fleets: [], isolated: [])
 
-    /// Flottes suivies, avec un numéro stable (EXG-F-13).
+    /// Tracked fleets, with a stable number (EXG-F-13).
     private(set) var trackedFleets: [TrackedFleet] = []
 
     private let source: GPSPositionSource
@@ -45,14 +45,14 @@ final class GPSViewModel {
         }
     }
 
-    /// Démarre la collecte : nouveau fichier CSV, puis GPS (EXG-F-03).
+    /// Starts collection: new CSV file, then GPS (EXG-F-03).
     func start() {
         do {
             try recorder.start(at: Date())
             fileName = recorder.fileName
             fileError = nil
         } catch {
-            fileError = "Impossible de créer le fichier : \(error.localizedDescription)"
+            fileError = "Could not create the file: \(error.localizedDescription)"
         }
         isRunning = true
         source.start { [weak self] position in
@@ -60,7 +60,7 @@ final class GPSViewModel {
         }
     }
 
-    /// Arrête la collecte : plus de GPS, fichier fermé (EXG-F-04).
+    /// Stops collection: GPS off, file closed (EXG-F-04).
     func stop() {
         source.stop()
         recorder.stop()
@@ -68,28 +68,28 @@ final class GPSViewModel {
         isRunning = false
     }
 
-    /// Dernière position de chaque mobile, triée par identifiant (pour la carte).
+    /// Last position of each mobile, sorted by identifier (for the map).
     var latestPositions: [MobilePosition] {
         var latest: [String: MobilePosition] = [:]
         for position in recentPositions {
-            latest[position.mobileId] = position     // les plus récentes sont à la fin
+            latest[position.mobileId] = position     // the most recent ones are at the end
         }
         return latest.keys.sorted().map { latest[$0]! }
     }
 
-    /// À chaque nouvelle position : affichage, fichier, prétraitement, puis détection.
-    /// Le fichier garde les positions brutes ; seule la détection reçoit les positions nettoyées.
+    /// For each new position: display, file, preprocessing, filtering, then detection.
+    /// The file keeps raw positions; only the detection receives cleaned positions.
     private func receive(_ position: MobilePosition) {
         lastPosition = position
         recorder.append(position)
 
-        // Position aberrante : écartée de la détection (EXG-F-10).
+        // Outlier: kept out of the detection (EXG-F-10).
         guard let cleaned = preprocessor.process(position) else { return }
 
-        // Filtre de Kalman : position, vitesse et cap plus précis.
+        // Kalman filter: more accurate position, speed and course.
         let position = filter.process(cleaned)
 
-        // On ne garde que les positions de la fenêtre temporelle de la détection.
+        // Only the positions of the detection time window are kept.
         recentPositions.append(position)
         let start = position.timestamp.addingTimeInterval(-settings.window)
         recentPositions.removeAll { $0.timestamp < start }

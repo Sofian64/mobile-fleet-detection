@@ -1,48 +1,48 @@
 import CoreLocation
 
-/// Source de positions qui lit le GPS réel du téléphone.
-/// Elle respecte le contrat `PositionSource` : le reste de l'appli
-/// reçoit des `MobilePosition` sans savoir qu'elles viennent du GPS.
+/// Position source that reads the phone's real GPS.
+/// It follows the `PositionSource` contract: the rest of the app
+/// receives `MobilePosition` values without knowing they come from the GPS.
 final class GPSPositionSource: NSObject, PositionSource, CLLocationManagerDelegate {
 
-    /// L'objet d'iOS qui donne accès au GPS.
+    /// The iOS object that gives access to the GPS.
     private let manager = CLLocationManager()
 
-    /// Identifiant anonyme du téléphone, recopié dans chaque position.
+    /// Anonymous identifier of the phone, copied into each position.
     private let mobileId: String
 
-    /// Fonction à appeler à chaque nouvelle position (nil = source arrêtée).
+    /// Function called for each new position (nil = source stopped).
     private var onPosition: ((MobilePosition) -> Void)?
 
-    /// Prévient l'écran quand l'autorisation de localisation change.
+    /// Tells the screen when the location authorization changes.
     var onAuthorizationChange: ((CLAuthorizationStatus) -> Void)?
 
-    /// État actuel de l'autorisation (non demandée, acceptée, refusée…).
+    /// Current authorization state (not asked yet, granted, denied…).
     var authorizationStatus: CLAuthorizationStatus { manager.authorizationStatus }
 
     init(mobileId: String) {
         self.mobileId = mobileId
         super.init()
-        manager.delegate = self                          // iOS nous appellera (voir plus bas)
-        // Précision maximale : GPS combiné aux capteurs de mouvement du téléphone.
+        manager.delegate = self                          // iOS will call us back (see below)
+        // Best accuracy: GPS combined with the phone's motion sensors.
         manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
-        manager.distanceFilter = kCLDistanceFilterNone   // toutes les mesures, même rapprochées
-        manager.activityType = .automotiveNavigation     // véhicule sur route (bus)
-        manager.pausesLocationUpdatesAutomatically = false   // ne jamais couper le GPS, même à l'arrêt
-        // Collecte en arrière-plan (V2) : le GPS continue écran verrouillé ou appli
-        // en arrière-plan, tant que la collecte n'est pas arrêtée. Nécessite le mode
-        // « location » dans UIBackgroundModes (FleetDetection-Info.plist).
+        manager.distanceFilter = kCLDistanceFilterNone   // every measurement, even close ones
+        manager.activityType = .automotiveNavigation     // road vehicle (bus)
+        manager.pausesLocationUpdatesAutomatically = false   // never turn the GPS off, even when still
+        // Background collection (V2): the GPS keeps running with the screen locked or the
+        // app in the background, until collection is stopped. Requires the "location"
+        // mode in UIBackgroundModes (FleetDetection-Info.plist).
         manager.allowsBackgroundLocationUpdates = true
-        manager.showsBackgroundLocationIndicator = true  // pastille bleue : l'utilisateur sait que le GPS tourne
+        manager.showsBackgroundLocationIndicator = true  // blue pill: the user knows the GPS is on
     }
 
-    // MARK: - Contrat PositionSource
+    // MARK: - PositionSource contract
 
     func start(onPosition: @escaping (MobilePosition) -> Void) {
         self.onPosition = onPosition
         if manager.authorizationStatus == .notDetermined {
-            // Première fois : iOS affiche sa fenêtre « Autoriser la localisation ? ».
-            // Le GPS démarrera dans locationManagerDidChangeAuthorization.
+            // First time: iOS shows its "Allow location?" prompt.
+            // The GPS will start in locationManagerDidChangeAuthorization.
             manager.requestWhenInUseAuthorization()
         } else {
             manager.startUpdatingLocation()
@@ -54,9 +54,9 @@ final class GPSPositionSource: NSObject, PositionSource, CLLocationManagerDelega
         manager.stopUpdatingLocation()
     }
 
-    // MARK: - Messages envoyés par iOS (CLLocationManagerDelegate)
+    // MARK: - Messages sent by iOS (CLLocationManagerDelegate)
 
-    /// Appelée par iOS quand l'utilisateur accepte ou refuse la localisation.
+    /// Called by iOS when the user grants or denies location access.
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         onAuthorizationChange?(manager.authorizationStatus)
         let authorized = manager.authorizationStatus == .authorizedWhenInUse
@@ -66,28 +66,28 @@ final class GPSPositionSource: NSObject, PositionSource, CLLocationManagerDelega
         }
     }
 
-    /// Âge maximal d'une mesure (s). Au démarrage, iOS renvoie souvent d'abord la dernière
-    /// position connue, parfois vieille de plusieurs minutes : on l'ignore.
+    /// Maximum age of a measurement (s). At startup, iOS often first returns the last
+    /// known position, sometimes several minutes old: it is ignored.
     private static let maxAge: TimeInterval = 5
 
-    /// Appelée par iOS avec une ou plusieurs nouvelles mesures.
+    /// Called by iOS with one or more new measurements.
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        // Une précision négative signifie, selon Apple, que la position n'est pas valide.
+        // A negative accuracy means, according to Apple, that the position is invalid.
         for location in locations where location.horizontalAccuracy >= 0
             && -location.timestamp.timeIntervalSinceNow <= Self.maxAge {
             onPosition?(Self.makePosition(from: location, mobileId: mobileId))
         }
     }
 
-    /// Appelée par iOS en cas de problème (par exemple, pas encore de signal).
-    /// iOS continue d'essayer tout seul, on n'a rien à faire en V1.
+    /// Called by iOS when something goes wrong (for example, no signal yet).
+    /// iOS keeps trying on its own; nothing to do here.
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
 
     // MARK: - Conversion
 
-    /// Transforme une mesure d'iOS (`CLLocation`) en `MobilePosition`.
-    /// iOS signale une vitesse ou un cap inconnus par une valeur négative :
-    /// on les remplace par nil (EXG-F-02).
+    /// Turns an iOS measurement (`CLLocation`) into a `MobilePosition`.
+    /// iOS reports an unknown speed or course with a negative value:
+    /// it is replaced with nil (EXG-F-02).
     nonisolated static func makePosition(from location: CLLocation, mobileId: String) -> MobilePosition {
         MobilePosition(
             mobileId: mobileId,

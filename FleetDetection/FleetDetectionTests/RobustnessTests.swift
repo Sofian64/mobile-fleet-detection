@@ -2,8 +2,8 @@ import Foundation
 import XCTest
 @testable import FleetDetection
 
-/// Générateur de nombres « au hasard » à graine fixe (algorithme SplitMix64) :
-/// la même graine donne toujours la même suite, donc le test est reproductible (EXG-EF-10).
+/// "Random" number generator with a fixed seed (SplitMix64 algorithm):
+/// the same seed always gives the same sequence, so the test is reproducible (EXG-EF-10).
 struct SeededGenerator: RandomNumberGenerator {
     private var state: UInt64
     init(seed: UInt64) { state = seed }
@@ -17,32 +17,32 @@ struct SeededGenerator: RandomNumberGenerator {
     }
 }
 
-/// Robustesse (EXG-EF-04) : avec 20 % de positions manquantes,
-/// au moins 85 % des flottes doivent être détectées.
+/// Robustness (EXG-EF-04): with 20% of positions missing,
+/// at least 85% of fleets must be detected.
 final class RobustnessTests: XCTestCase {
 
-    /// Un mobile du scénario : départ, vitesse et cap constants.
+    /// A mobile of the scenario: start point, constant speed and heading.
     private struct Mover {
         let id: String
         let startLat: Double
         let startLon: Double
         let speed: Double      // m/s
-        let course: Double     // degrés
+        let course: Double     // degrees
     }
 
-    /// Scénario : 10 bus de 3 passagers, éloignés de 1 km les uns des autres,
-    /// et 10 mobiles isolés (voitures, piétons). Retourne aussi les flottes attendues.
+    /// Scenario: 10 buses of 3 passengers, 1 km apart from each other,
+    /// and 10 isolated mobiles (cars, pedestrians). Also returns the expected fleets.
     private func scenario(_ rng: inout SeededGenerator) -> (movers: [Mover], fleets: [[String]]) {
         var movers: [Mover] = []
         var fleets: [[String]] = []
         for bus in 0..<10 {
-            let lat = 49.40 + Double(bus) * 0.01            // 1,1 km entre deux bus
+            let lat = 49.40 + Double(bus) * 0.01            // 1.1 km between two buses
             let speed = Double.random(in: 6...14, using: &rng)
             let course = Double.random(in: 0..<360, using: &rng)
             var members: [String] = []
             for passenger in 0..<3 {
                 let id = "bus\(bus)-p\(passenger)"
-                // Passagers répartis dans le bus : jusqu'à environ 6 m d'écart.
+                // Passengers spread across the bus: up to about 6 m apart.
                 movers.append(Mover(id: id,
                                     startLat: lat + Double.random(in: -0.00003...0.00003, using: &rng),
                                     startLon: 2.80 + Double.random(in: -0.00004...0.00004, using: &rng),
@@ -53,7 +53,7 @@ final class RobustnessTests: XCTestCase {
         }
         for single in 0..<10 {
             movers.append(Mover(id: "single\(single)",
-                                startLat: 49.40 + Double(single) * 0.01 + 0.005,  // entre deux bus
+                                startLat: 49.40 + Double(single) * 0.01 + 0.005,  // between two buses
                                 startLon: 2.80,
                                 speed: Double.random(in: 1...14, using: &rng),
                                 course: Double.random(in: 0..<360, using: &rng)))
@@ -61,7 +61,7 @@ final class RobustnessTests: XCTestCase {
         return (movers, fleets)
     }
 
-    /// Position d'un mobile à l'instant t (secondes), avec un bruit GPS de quelques mètres.
+    /// Position of a mobile at time t (seconds), with a few meters of GPS noise.
     private func position(of mover: Mover, at t: Double, _ rng: inout SeededGenerator) -> MobilePosition {
         let metersPerDegree = 111_320.0
         let rad = mover.course * .pi / 180
@@ -79,13 +79,13 @@ final class RobustnessTests: XCTestCase {
         )
     }
 
-    /// Part des flottes retrouvées exactement, sur 60 s de trajet,
-    /// en évaluant la détection toutes les 5 s.
+    /// Share of fleets found exactly, over a 60 s trip,
+    /// evaluating the detection every 5 s.
     private func detectionRate(missingRate: Double, seed: UInt64) -> Double {
         var rng = SeededGenerator(seed: seed)
         let (movers, fleets) = scenario(&rng)
 
-        // Une position par seconde ; chacune manque avec la probabilité `missingRate`.
+        // One position per second; each one is missing with probability `missingRate`.
         var positions: [MobilePosition] = []
         for t in 0...60 {
             for mover in movers {
@@ -108,22 +108,22 @@ final class RobustnessTests: XCTestCase {
         return Double(found) / Double(expected)
     }
 
-    /// Sans perte, toutes les flottes sont retrouvées.
+    /// Without loss, all fleets are found.
     func testAllFleetsFoundWithoutMissingPositions() {
         XCTAssertEqual(detectionRate(missingRate: 0, seed: 1), 1)
     }
 
-    /// Avec 20 % de positions manquantes : au moins 85 % des flottes (EXG-EF-04).
-    /// Plusieurs graines, pour ne pas dépendre d'un tirage chanceux.
+    /// With 20% of positions missing: at least 85% of fleets (EXG-EF-04).
+    /// Several seeds, so as not to depend on a lucky draw.
     func testAtLeast85PercentOfFleetsWith20PercentMissing() {
         for seed: UInt64 in 1...5 {
             let rate = detectionRate(missingRate: 0.2, seed: seed)
-            print("EF-04, graine \(seed) : \(Int(rate * 100)) % des flottes détectées")
-            XCTAssertGreaterThanOrEqual(rate, 0.85, "graine \(seed) : \(Int(rate * 100)) %")
+            print("EF-04, seed \(seed): \(Int(rate * 100))% of fleets detected")
+            XCTAssertGreaterThanOrEqual(rate, 0.85, "seed \(seed): \(Int(rate * 100))%")
         }
     }
 
-    /// Même graine, même résultat (EXG-EF-10).
+    /// Same seed, same result (EXG-EF-10).
     func testSameSeedSameResult() {
         XCTAssertEqual(detectionRate(missingRate: 0.2, seed: 7), detectionRate(missingRate: 0.2, seed: 7))
     }

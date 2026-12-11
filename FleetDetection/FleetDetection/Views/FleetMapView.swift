@@ -1,17 +1,17 @@
 import MapKit
 import SwiftUI
 
-/// Carte des mobiles (EXG-F-24) : une couleur par flotte, les isolés en gris.
-/// La couleur dépend du numéro stable de la flotte (suivi, EXG-F-13) :
-/// elle ne change pas d'une détection à l'autre.
+/// Map of the mobiles (EXG-F-24): one color per fleet, isolated mobiles in gray.
+/// The color depends on the fleet's stable number (tracking, EXG-F-13):
+/// it does not change from one detection to the next.
 struct FleetMapView: View {
     let positions: [MobilePosition]
     let fleets: [TrackedFleet]
 
-    /// La carte suit la position du téléphone.
+    /// The map follows the phone's position.
     @State private var camera: MapCameraPosition = .userLocation(fallback: .automatic)
 
-    /// Couleurs des flottes : flotte 1 en bleu, flotte 2 en orange… (on recommence après la 6e).
+    /// Fleet colors: fleet 1 in blue, fleet 2 in orange… (starting over after the 6th).
     private static let fleetColors: [Color] = [.blue, .orange, .green, .purple, .pink, .teal]
 
     var body: some View {
@@ -28,7 +28,7 @@ struct FleetMapView: View {
         }
     }
 
-    /// Couleur d'un mobile : celle de sa flotte, ou gris s'il est isolé.
+    /// Color of a mobile: its fleet's color, or gray if it is isolated.
     private func color(for mobileId: String) -> Color {
         guard let fleet = fleets.first(where: { $0.members.contains(mobileId) }) else { return .gray }
         return Self.fleetColors[(fleet.id - 1) % Self.fleetColors.count]

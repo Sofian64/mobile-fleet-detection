@@ -1,11 +1,11 @@
 import Foundation
 
-/// Transforme une position en une ligne de fichier CSV (étape 5).
-/// Une ligne = une position, valeurs séparées par des virgules :
+/// Turns a position into one line of a CSV file.
+/// One line = one position, comma-separated values:
 /// mobileId,timestamp,latitude,longitude,speed,course,accuracy
-/// - timestamp au format ISO 8601 en heure UTC (ex. 2026-12-11T14:03:27.512Z) ;
-/// - speed en m/s, course en degrés, accuracy (précision) en mètres ;
-///   case vide si la valeur est inconnue.
+/// - timestamp in ISO 8601, UTC (e.g. 2026-12-11T14:03:27.512Z);
+/// - speed in m/s, course in degrees, accuracy in meters;
+///   empty cell when the value is unknown.
 nonisolated enum CSVFormat {
     static let header = "mobileId,timestamp,latitude,longitude,speed,course,accuracy"
 
@@ -21,8 +21,8 @@ nonisolated enum CSVFormat {
         ].joined(separator: ",")
     }
 
-    /// Date → texte ISO 8601 avec millisecondes, toujours en UTC
-    /// (le fichier est le même quel que soit le fuseau du téléphone).
+    /// Date → ISO 8601 text with milliseconds, always in UTC
+    /// (the file is the same whatever the phone's time zone).
     static func timestamp(_ date: Date) -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

@@ -1,4 +1,4 @@
-# Documents hors du dépôt (seul le code est partagé)
+# Documents kept out of the repository (only the code is shared)
 *.pdf
 *.doc
 *.docx
@@ -9,21 +9,21 @@
 UML/
 CLAUDE.md
 
-# Réglages locaux de Claude Code
+# Local Claude Code settings
 .claude/
 
 # macOS
 .DS_Store
 
-# Fichiers temporaires Office
+# Office temporary files
 ~$*
 
-# Xcode : fichiers générés ou personnels
+# Xcode: generated or personal files
 xcuserdata/
 *.xcuserstate
 DerivedData/
 build/
 .build/
 
-# Dépôt Git du binôme (consulté en local, jamais commité ici)
+# Teammate's Git repository (read locally, never committed here)
 mobile-fleet-detection/

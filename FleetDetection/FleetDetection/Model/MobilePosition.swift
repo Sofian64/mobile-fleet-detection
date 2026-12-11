@@ -1,18 +1,18 @@
 import Foundation
 
-/// Une position mesurée pour un mobile, à un instant donné.
-/// C'est la donnée qui circule dans toute l'appli (source, détection, carte, fichier).
-/// `nonisolated` : utilisable hors du fil principal (tests, détection), car le projet
-/// place par défaut tout le code sur le fil principal (MainActor).
+/// A position measured for a mobile at a given time.
+/// This is the data that flows through the whole app (source, detection, map, file).
+/// `nonisolated`: usable off the main thread (tests, detection), because the project
+/// puts all code on the main thread (MainActor) by default.
 nonisolated struct MobilePosition: Equatable {
-    let mobileId: String      // identifiant anonyme et stable du mobile (EXG-EF-07)
-    let timestamp: Date       // horodatage de la mesure
-    let latitude: Double      // degrés
-    let longitude: Double     // degrés
-    let speed: Double?        // m/s, nil si inconnue (EXG-F-02)
-    let course: Double?       // cap en degrés (0 à 360), nil si inconnu (EXG-F-02)
-    /// Précision horizontale annoncée par le GPS, en mètres (rayon d'incertitude),
-    /// nil si inconnue (EXG-F-10). Valeur par défaut nil : on peut l'omettre
-    /// quand on écrit une position à la main.
+    let mobileId: String      // anonymous, stable identifier of the mobile (EXG-EF-07)
+    let timestamp: Date       // time of the measurement
+    let latitude: Double      // degrees
+    let longitude: Double     // degrees
+    let speed: Double?        // m/s, nil if unknown (EXG-F-02)
+    let course: Double?       // heading in degrees (0 to 360), nil if unknown (EXG-F-02)
+    /// Horizontal accuracy reported by the GPS, in meters (uncertainty radius),
+    /// nil if unknown (EXG-F-10). Defaults to nil so it can be omitted
+    /// when writing a position by hand.
     var accuracy: Double? = nil
 }

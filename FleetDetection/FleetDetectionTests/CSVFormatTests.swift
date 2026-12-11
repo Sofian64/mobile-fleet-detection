@@ -10,7 +10,7 @@ final class CSVFormatTests: XCTestCase {
                        "id-1,1970-01-01T00:00:00.500Z,49.417900,2.826100,8.30,270.0,4.7")
     }
 
-    /// Vitesse, cap et précision inconnus : cases vides.
+    /// Unknown speed, heading and accuracy: empty cells.
     func testMissingValuesAreEmpty() {
         let p = MobilePosition(mobileId: "id-1", timestamp: Date(timeIntervalSince1970: 0),
                                latitude: 49.4179, longitude: 2.8261, speed: nil, course: nil)

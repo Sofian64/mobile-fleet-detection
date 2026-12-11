@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Rend le dossier Documents de l'appli visible dans l'appli Fichiers (étape 5). -->
+	<!-- Makes the app's Documents folder visible in the Files app (step 5). -->
 	<key>UIFileSharingEnabled</key>
 	<true/>
-	<!-- Autorise la localisation quand l'appli est en arrière-plan ou l'écran verrouillé (étape 14). -->
+	<!-- Allows location while the app is in the background or the screen is locked (step 14). -->
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

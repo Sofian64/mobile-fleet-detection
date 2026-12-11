@@ -3,7 +3,7 @@ import XCTest
 
 final class MobilePositionTests: XCTestCase {
 
-    /// Une position peut avoir une vitesse et un cap absents (nil).
+    /// A position can have a missing speed and heading (nil).
     func testSpeedAndCourseCanBeMissing() {
         let position = MobilePosition(
             mobileId: "sim-1",
@@ -18,7 +18,7 @@ final class MobilePositionTests: XCTestCase {
         XCTAssertNil(position.course)
     }
 
-    /// Deux positions avec les mêmes valeurs sont égales (utile pour les tests de détection).
+    /// Two positions with the same values are equal (useful for detection tests).
     func testSameValuesAreEqual() {
         let date = Date(timeIntervalSince1970: 0)
         let a = MobilePosition(mobileId: "sim-1", timestamp: date,

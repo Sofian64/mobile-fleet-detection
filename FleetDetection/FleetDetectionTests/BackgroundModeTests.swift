@@ -1,8 +1,8 @@
 import XCTest
 @testable import FleetDetection
 
-/// La collecte en arrière-plan exige le mode « location » dans l'Info.plist :
-/// sans lui, `allowsBackgroundLocationUpdates = true` fait planter l'appli au démarrage du GPS.
+/// Background collection requires the "location" mode in the Info.plist:
+/// without it, `allowsBackgroundLocationUpdates = true` crashes the app when the GPS starts.
 final class BackgroundModeTests: XCTestCase {
 
     func testLocationBackgroundModeIsDeclared() {

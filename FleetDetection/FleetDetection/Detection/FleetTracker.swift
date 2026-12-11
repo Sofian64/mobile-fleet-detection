@@ -1,32 +1,32 @@
 import Foundation
 
-/// Une flotte suivie dans le temps : son numéro ne change pas d'une détection à l'autre.
+/// A fleet tracked over time: its number does not change from one detection to the next.
 nonisolated struct TrackedFleet: Equatable {
-    let id: Int                 // numéro stable : 1, 2, 3…
-    let members: [String]       // identifiants des mobiles, triés
+    let id: Int                 // stable number: 1, 2, 3…
+    let members: [String]       // mobile identifiers, sorted
 }
 
-/// Suivi des flottes d'une fenêtre temporelle à la suivante (EXG-F-13).
-/// Chaque groupe détecté reprend le numéro de l'ancienne flotte avec laquelle il
-/// partage le plus de mobiles. Ses membres sont ceux du groupe, donc :
-/// - un mobile qui ne concorde plus est retiré (descente du bus, EXG-F-14) ;
-/// - un mobile qui concorde est ajouté (montée dans le bus, EXG-F-15).
-/// Un groupe sans mobile en commun avec une ancienne flotte reçoit un nouveau numéro.
-/// Swift pur et déterministe (EXG-EF-10).
+/// Tracks fleets from one time window to the next (EXG-F-13).
+/// Each detected group takes the number of the previous fleet it shares the most
+/// mobiles with. Its members are those of the group, so:
+/// - a mobile that no longer matches is removed (getting off the bus, EXG-F-14);
+/// - a mobile that matches is added (getting on the bus, EXG-F-15).
+/// A group sharing no mobile with a previous fleet gets a new number.
+/// Pure Swift and deterministic (EXG-EF-10).
 nonisolated struct FleetTracker {
 
-    /// Flottes suivies après la dernière mise à jour, triées par numéro.
+    /// Fleets tracked after the last update, sorted by number.
     private(set) var fleets: [TrackedFleet] = []
 
-    /// Prochain numéro libre (on ne réutilise jamais un ancien numéro).
+    /// Next free number (an old number is never reused).
     private var nextId = 1
 
-    /// Met à jour le suivi avec une nouvelle détection et renvoie les flottes suivies.
+    /// Updates the tracking with a new detection and returns the tracked fleets.
     mutating func update(with result: DetectionResult) -> [TrackedFleet] {
-        let groups = result.fleets                    // déjà triés par la détection
+        let groups = result.fleets                    // already sorted by the detection
 
-        // 1. Toutes les associations possibles (nouveau groupe, ancienne flotte)
-        //    qui partagent au moins un mobile.
+        // 1. Every possible pair (new group, previous fleet)
+        //    sharing at least one mobile.
         var pairs: [(group: Int, id: Int, common: Int)] = []
         for (index, group) in groups.enumerated() {
             for fleet in fleets {
@@ -37,15 +37,15 @@ nonisolated struct FleetTracker {
             }
         }
 
-        // 2. On traite d'abord les associations qui partagent le plus de mobiles ;
-        //    à égalité, le plus petit numéro puis le premier groupe (ordre fixe).
+        // 2. Pairs sharing the most mobiles are handled first;
+        //    on a tie, the smallest number then the first group (fixed order).
         pairs.sort { a, b in
             if a.common != b.common { return a.common > b.common }
             if a.id != b.id { return a.id < b.id }
             return a.group < b.group
         }
 
-        // 3. Chaque groupe et chaque ancien numéro ne servent qu'une fois.
+        // 3. Each group and each previous number is used only once.
         var idOfGroup: [Int: Int] = [:]
         var usedIds: Set<Int> = []
         for pair in pairs where idOfGroup[pair.group] == nil && !usedIds.contains(pair.id) {
@@ -53,25 +53,25 @@ nonisolated struct FleetTracker {
             usedIds.insert(pair.id)
         }
 
-        // 4. Les groupes restants sont de nouvelles flottes.
+        // 4. The remaining groups are new fleets.
         var updated: [TrackedFleet] = []
         for (index, group) in groups.enumerated() {
             let id: Int
             if let known = idOfGroup[index] {
-                id = known                            // même flotte qu'avant
+                id = known                            // same fleet as before
             } else {
-                id = nextId                           // nouvelle flotte
+                id = nextId                           // new fleet
                 nextId += 1
             }
             updated.append(TrackedFleet(id: id, members: group))
         }
 
-        // Les anciennes flottes non retrouvées disparaissent.
+        // Previous fleets that were not found again disappear.
         fleets = updated.sorted { $0.id < $1.id }
         return fleets
     }
 
-    /// Numéro de la flotte d'un mobile, ou nil s'il est isolé.
+    /// Number of a mobile's fleet, or nil if it is isolated.
     func fleetId(of mobileId: String) -> Int? {
         fleets.first { $0.members.contains(mobileId) }?.id
     }

@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Écran principal : position GPS, collecte dans un fichier CSV et carte des flottes.
+/// Main screen: GPS position, collection into a CSV file and fleet map.
 struct ContentView: View {
     @State private var model = GPSViewModel()
 
-    /// Vrai pendant l'affichage du message de consentement.
+    /// True while the consent message is shown.
     @State private var askingConsent = false
 
     var body: some View {
@@ -15,51 +15,51 @@ struct ContentView: View {
                         .frame(height: 280)
                         .listRowInsets(EdgeInsets())
                 } header: {
-                    Text("Carte")
+                    Text("Map")
                 } footer: {
-                    Text("Flottes détectées : \(model.trackedFleets.count). Une couleur par flotte, mobiles isolés en gris.")
+                    Text("Fleets detected: \(model.trackedFleets.count). One color per fleet, isolated mobiles in gray.")
                 }
 
-                Section("Position GPS") {
+                Section("GPS position") {
                     let position = model.lastPosition
                     LabeledContent("Latitude",
                                    value: position.map { PositionFormatter.coordinate($0.latitude) } ?? PositionFormatter.missing)
                     LabeledContent("Longitude",
                                    value: position.map { PositionFormatter.coordinate($0.longitude) } ?? PositionFormatter.missing)
-                    LabeledContent("Vitesse", value: PositionFormatter.speed(position?.speed))
-                    LabeledContent("Cap", value: PositionFormatter.course(position?.course))
-                    LabeledContent("Heure",
+                    LabeledContent("Speed", value: PositionFormatter.speed(position?.speed))
+                    LabeledContent("Heading", value: PositionFormatter.course(position?.course))
+                    LabeledContent("Time",
                                    value: position?.timestamp.formatted(date: .omitted, time: .standard) ?? PositionFormatter.missing)
                 }
 
                 Section {
                     if model.isRunning {
-                        Button("Arrêter la collecte", role: .destructive) { model.stop() }
+                        Button("Stop collection", role: .destructive) { model.stop() }
                     } else {
-                        Button("Démarrer la collecte") { askingConsent = true }
+                        Button("Start collection") { askingConsent = true }
                     }
                 } header: {
-                    Text("Collecte")
+                    Text("Collection")
                 } footer: {
                     if let error = model.fileError {
                         Text(error).foregroundStyle(.red)
                     } else if model.isDenied {
-                        Text("Localisation refusée. Pour l'autoriser : Réglages > Confidentialité et sécurité > Service de localisation > FleetDetection.")
+                        Text("Location access denied. To allow it: Settings > Privacy & Security > Location Services > FleetDetection.")
                             .foregroundStyle(.red)
                     } else if model.isRunning && model.lastPosition == nil {
-                        Text("Recherche du signal GPS…")
+                        Text("Searching for GPS signal…")
                     } else if let fileName = model.fileName {
-                        Text("Enregistrement dans \(fileName). Visible dans l'appli Fichiers > Sur mon iPhone > FleetDetection.")
+                        Text("Recording to \(fileName). Visible in the Files app > On My iPhone > FleetDetection.")
                     }
                 }
             }
-            .navigationTitle("Détection de flotte")
-            // Consentement demandé avant chaque activation du GPS.
-            .alert("Utiliser ta position ?", isPresented: $askingConsent) {
-                Button("Refuser", role: .cancel) {}
-                Button("Accepter") { model.start() }
+            .navigationTitle("Fleet detection")
+            // Consent asked before each GPS activation.
+            .alert("Use your location?", isPresented: $askingConsent) {
+                Button("Decline", role: .cancel) {}
+                Button("Accept") { model.start() }
             } message: {
-                Text("L'appli lit ta position, ta vitesse et ton cap jusqu'à ce que tu arrêtes la collecte, même écran verrouillé (une pastille bleue l'indique). Elles sont enregistrées dans un fichier qui reste sur ton téléphone, avec un identifiant anonyme.")
+                Text("The app reads your position, speed and heading until you stop the collection, even with the screen locked (a blue indicator shows it). They are saved in a file that stays on your phone, with an anonymous identifier.")
             }
         }
     }

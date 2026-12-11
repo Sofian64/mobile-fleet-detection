@@ -1,31 +1,31 @@
 import XCTest
 @testable import FleetDetection
 
-/// Tests du suivi des flottes (EXG-F-13, EXG-F-14, EXG-F-15).
+/// Fleet tracking tests (EXG-F-13, EXG-F-14, EXG-F-15).
 final class FleetTrackerTests: XCTestCase {
 
     private func result(_ fleets: [[String]]) -> DetectionResult {
         DetectionResult(fleets: fleets, isolated: [])
     }
 
-    /// Deux nouvelles flottes : numéros 1 et 2.
+    /// Two new fleets: numbers 1 and 2.
     func testNewFleetsGetNewIds() {
         var tracker = FleetTracker()
         XCTAssertEqual(tracker.update(with: result([["A", "B"], ["C", "D"]])),
                        [TrackedFleet(id: 1, members: ["A", "B"]), TrackedFleet(id: 2, members: ["C", "D"])])
     }
 
-    /// La même flotte garde son numéro d'une détection à l'autre (EXG-F-13).
+    /// The same fleet keeps its number from one detection to the next (EXG-F-13).
     func testSameFleetKeepsItsId() {
         var tracker = FleetTracker()
         _ = tracker.update(with: result([["C", "D"]]))
         _ = tracker.update(with: result([["A", "B"], ["C", "D"]]))
-        // [A, B] est triée avant [C, D] par la détection, mais [C, D] garde le numéro 1.
+        // [A, B] is sorted before [C, D] by the detection, but [C, D] keeps number 1.
         XCTAssertEqual(tracker.fleetId(of: "C"), 1)
         XCTAssertEqual(tracker.fleetId(of: "A"), 2)
     }
 
-    /// Un passager descend : il est retiré, la flotte garde son numéro (EXG-F-14).
+    /// A passenger gets off: removed, the fleet keeps its number (EXG-F-14).
     func testMobileLeavingIsRemoved() {
         var tracker = FleetTracker()
         _ = tracker.update(with: result([["A", "B", "C"]]))
@@ -33,14 +33,14 @@ final class FleetTrackerTests: XCTestCase {
         XCTAssertNil(tracker.fleetId(of: "C"))
     }
 
-    /// Un passager monte : il est ajouté à la flotte existante (EXG-F-15).
+    /// A passenger gets on: added to the existing fleet (EXG-F-15).
     func testMobileJoiningIsAdded() {
         var tracker = FleetTracker()
         _ = tracker.update(with: result([["A", "B"]]))
         XCTAssertEqual(tracker.update(with: result([["A", "B", "C"]])), [TrackedFleet(id: 1, members: ["A", "B", "C"])])
     }
 
-    /// Tous les passagers changent petit à petit : la flotte garde son numéro.
+    /// All passengers change little by little: the fleet keeps its number.
     func testFleetSurvivesGradualChange() {
         var tracker = FleetTracker()
         _ = tracker.update(with: result([["A", "B"]]))
@@ -48,7 +48,7 @@ final class FleetTrackerTests: XCTestCase {
         XCTAssertEqual(tracker.update(with: result([["C", "D"]])), [TrackedFleet(id: 1, members: ["C", "D"])])
     }
 
-    /// Une flotte disparue ne rend pas son numéro : la suivante reçoit un nouveau numéro.
+    /// A vanished fleet does not give its number back: the next one gets a new number.
     func testIdsAreNeverReused() {
         var tracker = FleetTracker()
         _ = tracker.update(with: result([["A", "B"]]))
@@ -56,7 +56,7 @@ final class FleetTrackerTests: XCTestCase {
         XCTAssertEqual(tracker.update(with: result([["A", "B"]])), [TrackedFleet(id: 2, members: ["A", "B"])])
     }
 
-    /// Une flotte se coupe en deux : le groupe qui garde le plus de membres garde le numéro.
+    /// A fleet splits in two: the group keeping the most members keeps the number.
     func testSplitFleetKeepsIdForLargestPart() {
         var tracker = FleetTracker()
         _ = tracker.update(with: result([["A", "B", "C", "D", "E"]]))
@@ -64,18 +64,18 @@ final class FleetTrackerTests: XCTestCase {
         XCTAssertEqual(fleets, [TrackedFleet(id: 1, members: ["C", "D", "E"]), TrackedFleet(id: 2, members: ["A", "B"])])
     }
 
-    /// Avec la vraie détection : un passager monte dans le bus entre deux fenêtres.
+    /// With the real detection: a passenger gets on the bus between two windows.
     func testWithDetectorPassengerBoards() {
         func pos(_ id: String, t: Double, dLat: Double) -> MobilePosition {
             MobilePosition(mobileId: id, timestamp: Date(timeIntervalSince1970: t),
                            latitude: 49.4179 + dLat, longitude: 2.8261, speed: 10, course: 0)
         }
         var tracker = FleetTracker()
-        // t = 0 : bus (A, B) ; C est à 1 km.
+        // t = 0: bus (A, B); C is 1 km away.
         _ = tracker.update(with: FleetDetector.detect([pos("A", t: 0, dLat: 0), pos("B", t: 0, dLat: 0.0001),
                                                        pos("C", t: 0, dLat: 0.01)]))
         XCTAssertEqual(tracker.fleets, [TrackedFleet(id: 1, members: ["A", "B"])])
-        // t = 30 : C est dans le bus.
+        // t = 30: C is in the bus.
         _ = tracker.update(with: FleetDetector.detect([pos("A", t: 30, dLat: 0.003), pos("B", t: 30, dLat: 0.0031),
                                                        pos("C", t: 30, dLat: 0.0032)]))
         XCTAssertEqual(tracker.fleets, [TrackedFleet(id: 1, members: ["A", "B", "C"])])
