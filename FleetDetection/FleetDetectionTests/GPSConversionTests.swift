@@ -22,6 +22,7 @@ final class GPSConversionTests: XCTestCase {
         XCTAssertEqual(p.speed, 8.3)
         XCTAssertEqual(p.course, 270)
         XCTAssertEqual(p.timestamp, Date(timeIntervalSince1970: 0))
+        XCTAssertEqual(p.accuracy, 5)
     }
 
     /// iOS met -1 quand il ne connaît pas la vitesse ou le cap : on doit obtenir nil.

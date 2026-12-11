@@ -60,7 +60,8 @@ final class GPSPositionSource: NSObject, PositionSource, CLLocationManagerDelega
 
     /// Appelée par iOS avec une ou plusieurs nouvelles mesures.
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        for location in locations {
+        // Une précision négative signifie, selon Apple, que la position n'est pas valide.
+        for location in locations where location.horizontalAccuracy >= 0 {
             onPosition?(Self.makePosition(from: location, mobileId: mobileId))
         }
     }
@@ -81,7 +82,8 @@ final class GPSPositionSource: NSObject, PositionSource, CLLocationManagerDelega
             latitude: location.coordinate.latitude,
             longitude: location.coordinate.longitude,
             speed: location.speed >= 0 ? location.speed : nil,
-            course: location.course >= 0 ? location.course : nil
+            course: location.course >= 0 ? location.course : nil,
+            accuracy: location.horizontalAccuracy >= 0 ? location.horizontalAccuracy : nil
         )
     }
 }

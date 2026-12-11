@@ -21,7 +21,7 @@ final class GPSViewModel {
     /// Message d'erreur si le fichier n'a pas pu être créé.
     private(set) var fileError: String?
 
-    /// Positions récentes, transmises à la détection (EXG-F-05).
+    /// Positions récentes, nettoyées, transmises à la détection (EXG-F-05).
     private(set) var recentPositions: [MobilePosition] = []
 
     /// Dernier résultat de la détection.
@@ -29,6 +29,7 @@ final class GPSViewModel {
 
     private let source: GPSPositionSource
     private let recorder = CSVRecorder()
+    private var preprocessor = PositionPreprocessor()
     private let settings = DetectionSettings()
 
     init() {
@@ -71,10 +72,14 @@ final class GPSViewModel {
         return latest.keys.sorted().map { latest[$0]! }
     }
 
-    /// À chaque nouvelle position : affichage, fichier, puis détection.
+    /// À chaque nouvelle position : affichage, fichier, prétraitement, puis détection.
+    /// Le fichier garde les positions brutes ; seule la détection reçoit les positions nettoyées.
     private func receive(_ position: MobilePosition) {
         lastPosition = position
         recorder.append(position)
+
+        // Position aberrante : écartée de la détection (EXG-F-10).
+        guard let position = preprocessor.process(position) else { return }
 
         // On ne garde que les positions de la fenêtre temporelle de la détection.
         recentPositions.append(position)

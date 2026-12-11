@@ -11,4 +11,8 @@ nonisolated struct MobilePosition: Equatable {
     let longitude: Double     // degrés
     let speed: Double?        // m/s, nil si inconnue (EXG-F-02)
     let course: Double?       // cap en degrés (0 à 360), nil si inconnu (EXG-F-02)
+    /// Précision horizontale annoncée par le GPS, en mètres (rayon d'incertitude),
+    /// nil si inconnue (EXG-F-10). Valeur par défaut nil : on peut l'omettre
+    /// quand on écrit une position à la main.
+    var accuracy: Double? = nil
 }
