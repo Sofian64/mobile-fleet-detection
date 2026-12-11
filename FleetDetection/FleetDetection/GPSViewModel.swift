@@ -167,9 +167,9 @@ final class GPSViewModel {
                 lines[fleet.id] = identifier.identify(fleet.positions)
                 fleetTrips[fleet.id] = Self.trip(of: fleet.positions, line: lines[fleet.id]!, network: network)
             }
-            await MainActor.run {
-                self?.apply(own: own, ownTrip: ownTrip, lines: lines, fleetTrips: fleetTrips)
-            }
+            // Fixed copies of the results, handed back to the main thread (screen).
+            let finalLines = lines, finalTrips = fleetTrips
+            await self?.apply(own: own, ownTrip: ownTrip, lines: finalLines, fleetTrips: finalTrips)
         }
     }
 
