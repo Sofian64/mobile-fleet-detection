@@ -99,7 +99,7 @@ final class RobustnessTests: XCTestCase {
         var found = 0, expected = 0
         for end in stride(from: 15, through: 60, by: 5) {
             let known = positions.filter { $0.timestamp.timeIntervalSince1970 <= Double(end) }
-            let result = FleetDetector.detect(PositionPreprocessor.clean(known))
+            let result = FleetDetector.detect(PositionFilter.smooth(PositionPreprocessor.clean(known)))
             for fleet in fleets {
                 expected += 1
                 if result.fleets.contains(fleet) { found += 1 }

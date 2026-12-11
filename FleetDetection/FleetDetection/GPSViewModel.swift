@@ -34,6 +34,7 @@ final class GPSViewModel {
     private let recorder = CSVRecorder()
     private var preprocessor = PositionPreprocessor()
     private var tracker = FleetTracker()
+    private var filter = PositionFilter()
     private let settings = DetectionSettings()
 
     init() {
@@ -83,7 +84,10 @@ final class GPSViewModel {
         recorder.append(position)
 
         // Position aberrante : écartée de la détection (EXG-F-10).
-        guard let position = preprocessor.process(position) else { return }
+        guard let cleaned = preprocessor.process(position) else { return }
+
+        // Filtre de Kalman : position, vitesse et cap plus précis.
+        let position = filter.process(cleaned)
 
         // On ne garde que les positions de la fenêtre temporelle de la détection.
         recentPositions.append(position)

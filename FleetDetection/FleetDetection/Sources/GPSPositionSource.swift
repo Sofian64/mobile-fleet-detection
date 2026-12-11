@@ -24,8 +24,11 @@ final class GPSPositionSource: NSObject, PositionSource, CLLocationManagerDelega
         self.mobileId = mobileId
         super.init()
         manager.delegate = self                          // iOS nous appellera (voir plus bas)
-        manager.desiredAccuracy = kCLLocationAccuracyBest
+        // Précision maximale : GPS combiné aux capteurs de mouvement du téléphone.
+        manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         manager.distanceFilter = kCLDistanceFilterNone   // toutes les mesures, même rapprochées
+        manager.activityType = .automotiveNavigation     // véhicule sur route (bus)
+        manager.pausesLocationUpdatesAutomatically = false   // ne jamais couper le GPS, même à l'arrêt
     }
 
     // MARK: - Contrat PositionSource
@@ -58,10 +61,15 @@ final class GPSPositionSource: NSObject, PositionSource, CLLocationManagerDelega
         }
     }
 
+    /// Âge maximal d'une mesure (s). Au démarrage, iOS renvoie souvent d'abord la dernière
+    /// position connue, parfois vieille de plusieurs minutes : on l'ignore.
+    private static let maxAge: TimeInterval = 5
+
     /// Appelée par iOS avec une ou plusieurs nouvelles mesures.
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         // Une précision négative signifie, selon Apple, que la position n'est pas valide.
-        for location in locations where location.horizontalAccuracy >= 0 {
+        for location in locations where location.horizontalAccuracy >= 0
+            && -location.timestamp.timeIntervalSinceNow <= Self.maxAge {
             onPosition?(Self.makePosition(from: location, mobileId: mobileId))
         }
     }
