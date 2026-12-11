@@ -1,13 +1,13 @@
 import XCTest
 @testable import FleetDetection
 
-/// Tests du prétraitement (EXG-F-10). Repère : 0,0001° de latitude ≈ 11 m.
+/// Tests du prétraitement (EXG-F-09, EXG-F-10). Repère : 0,0001° de latitude ≈ 11 m.
 final class PositionPreprocessorTests: XCTestCase {
 
-    private func pos(_ id: String = "A", t: Double, dLat: Double = 0,
+    private func pos(_ id: String = "A", t: Double, dLat: Double = 0, dLon: Double = 0,
                      speed: Double? = 10, course: Double? = 0, accuracy: Double? = 5) -> MobilePosition {
         MobilePosition(mobileId: id, timestamp: Date(timeIntervalSince1970: t),
-                       latitude: 49.4179 + dLat, longitude: 2.8261,
+                       latitude: 49.4179 + dLat, longitude: 2.8261 + dLon,
                        speed: speed, course: course, accuracy: accuracy)
     }
 
@@ -70,5 +70,49 @@ final class PositionPreprocessorTests: XCTestCase {
                          pos("A", t: 2, dLat: 0.01), pos("B", t: 1, dLat: 0.0011)]
         XCTAssertEqual(PositionPreprocessor.clean(positions),
                        PositionPreprocessor.clean(positions.reversed()))
+    }
+
+    // MARK: - Vitesse et cap calculés (EXG-F-09)
+
+    /// Vitesse absente : 22,2 m parcourus en 2 s, soit environ 11,1 m/s.
+    func testMissingSpeedIsComputed() {
+        let kept = PositionPreprocessor.clean([pos(t: 0), pos(t: 2, dLat: 0.0002, speed: nil)])
+        XCTAssertEqual(kept[1].speed!, 11.1, accuracy: 0.1)
+    }
+
+    /// Cap absent : déplacement vers le nord, donc environ 0°.
+    func testMissingCourseIsComputed() {
+        let kept = PositionPreprocessor.clean([pos(t: 0), pos(t: 1, dLat: 0.0001, course: nil)])
+        XCTAssertEqual(kept[1].course!, 0, accuracy: 0.5)
+    }
+
+    /// Les valeurs données par le GPS ne sont pas remplacées.
+    func testKnownValuesAreNotReplaced() {
+        let kept = PositionPreprocessor.clean([pos(t: 0), pos(t: 1, dLat: 0.0001, speed: 3, course: 45)])
+        XCTAssertEqual(kept[1].speed, 3)
+        XCTAssertEqual(kept[1].course, 45)
+    }
+
+    /// Première position d'un mobile : rien pour comparer, les valeurs restent absentes.
+    func testFirstPositionStaysUnknown() {
+        let kept = PositionPreprocessor.clean([pos(t: 0, speed: nil, course: nil)])
+        XCTAssertNil(kept[0].speed)
+        XCTAssertNil(kept[0].course)
+    }
+
+    /// Immobile (moins de 2 m parcourus) : vitesse quasi nulle, cap inconnu.
+    func testCourseStaysUnknownWhenStill() {
+        let kept = PositionPreprocessor.clean([pos(t: 0), pos(t: 1, dLat: 0.00001, speed: nil, course: nil)])
+        XCTAssertEqual(kept[1].speed!, 1.1, accuracy: 0.1)
+        XCTAssertNil(kept[1].course)
+    }
+
+    /// Cap sur les quatre directions : nord 0°, est 90°, sud 180°, ouest 270°.
+    func testBearing() {
+        let origin = pos(t: 0)
+        XCTAssertEqual(PositionPreprocessor.bearing(from: origin, to: pos(t: 1, dLat: 0.001)), 0, accuracy: 0.5)
+        XCTAssertEqual(PositionPreprocessor.bearing(from: origin, to: pos(t: 1, dLon: 0.001)), 90, accuracy: 0.5)
+        XCTAssertEqual(PositionPreprocessor.bearing(from: origin, to: pos(t: 1, dLat: -0.001)), 180, accuracy: 0.5)
+        XCTAssertEqual(PositionPreprocessor.bearing(from: origin, to: pos(t: 1, dLon: -0.001)), 270, accuracy: 0.5)
     }
 }
