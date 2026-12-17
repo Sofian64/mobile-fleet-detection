@@ -90,6 +90,7 @@ final class GPSViewModel {
         } catch {
             fileError = "Could not create the file: \(error.localizedDescription)"
         }
+        forgetTrip()
         isRunning = true
         source.start { [weak self] position in
             self?.receive(position)
@@ -102,6 +103,15 @@ final class GPSViewModel {
         recorder.stop()
         fileName = nil
         isRunning = false
+    }
+
+    /// Forgets the phone's previous trip: a new collection, or the passenger got off the bus.
+    /// The learned travel times are kept.
+    private func forgetTrip() {
+        history.removeAll { $0.mobileId == ownId }
+        ownLine = .unidentified
+        ownArrivals = []
+        lastIdentification = nil
     }
 
     /// Last position of each mobile, sorted by identifier (for the map).
@@ -147,6 +157,11 @@ final class GPSViewModel {
         if let last = lastIdentification,
            position.timestamp.timeIntervalSince(last) < identificationInterval {
             return
+        }
+
+        // Passenger on foot, away from the route: the bus trip is over.
+        if identifier.hasLeftBus(history.filter { $0.mobileId == ownId }, line: ownLine) {
+            forgetTrip()
         }
         lastIdentification = position.timestamp
 

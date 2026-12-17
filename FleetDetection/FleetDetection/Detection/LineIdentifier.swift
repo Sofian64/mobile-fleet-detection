@@ -10,6 +10,9 @@ nonisolated struct LineIdentificationSettings {
     var maxCourseDifference = 45.0       // degrees: …and moves in the shape's direction
     var minCoverage = 0.9                // share of fitting points needed for a line to match
     var coverageMargin = 0.03            // lines fitting less than (best − 3 points) are dropped
+    var walkingWindow: TimeInterval = 60 // s: passenger on foot if slow for this long…
+    var maxWalkingSpeed = 2.5            // m/s: …never faster than this…
+    var offRouteDuration: TimeInterval = 10  // s: …and off the bus route for this long
 }
 
 /// Result of the line identification (EXG-F-18, EXG-F-19).
@@ -89,6 +92,39 @@ nonisolated struct LineIdentifier {
                                variantId: network.lines[c.lineIndex].variants[c.variantIndex].id)
         default:
             return .ambiguous(lineIds: candidates.map { network.lines[$0.lineIndex].id }.sorted())
+        }
+    }
+
+    /// Has the passenger got off the bus of this line? True if BOTH:
+    /// - slow during the last minute (a bus at a stop or in traffic is slow too, but stays on its route);
+    /// - farther than `maxDistance` from the route during the last 10 seconds (not a single bad GPS point).
+    /// `positions`: one mobile only, in time order.
+    func hasLeftBus(_ positions: [MobilePosition], line: LineIdentification) -> Bool {
+        guard let first = positions.first, let last = positions.last else { return false }
+
+        // Less than a minute of positions: too early to tell.
+        let start = last.timestamp.addingTimeInterval(-settings.walkingWindow)
+        guard first.timestamp <= start else { return false }
+        let recent = positions.filter { $0.timestamp >= start }
+        guard recent.allSatisfy({ ($0.speed ?? 0) <= settings.maxWalkingSpeed }) else { return false }
+
+        // The route of the identified line, or every route of the lines still possible.
+        let routes: [RouteShape]
+        switch line {
+        case .identified(let lineId, let variantId):
+            guard let l = network.lines.firstIndex(where: { $0.id == lineId }),
+                  let v = network.lines[l].variants.firstIndex(where: { $0.id == variantId }) else { return false }
+            routes = [shapes[l][v]]
+        case .ambiguous(let lineIds):
+            routes = network.lines.indices.filter { lineIds.contains(network.lines[$0].id) }.flatMap { shapes[$0] }
+        case .unidentified:
+            return false
+        }
+
+        let offRouteStart = last.timestamp.addingTimeInterval(-settings.offRouteDuration)
+        return recent.filter { $0.timestamp >= offRouteStart }.allSatisfy { position in
+            let point = LocalMap.point(lat: position.latitude, lon: position.longitude)
+            return routes.allSatisfy { $0.project(point).distance > settings.maxDistance }
         }
     }
 

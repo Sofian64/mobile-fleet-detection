@@ -96,6 +96,49 @@ final class LineIdentifierTests: XCTestCase {
         XCTAssertEqual(identifier.identify(positions), identifier.identify(positions.reversed()))
     }
 
+    /// A 5-minute trip on line 5, then `seconds` s at `speed` m/s moving straight away
+    /// from the route (perpendicular to it). Speed 0: the bus is stopped on its route.
+    private func rideThenLeave(speed: Double, seconds: Int) -> (positions: [MobilePosition], line: LineIdentification) {
+        var rng = SeededGenerator(seed: 1)
+        let variant = line("5").variants.max { $0.points.count < $1.points.count }!
+        let shape = RouteShape(latLon: variant.points)
+        var positions = trip(along: variant, start: 0, seconds: 300, rng: &rng)
+        let end = shape.point(along: 8 * 299)
+        let away = (shape.bearing(along: 8 * 299) + 90) * .pi / 180
+        for t in 1...seconds {
+            let d = speed * Double(t)
+            let latLon = LocalMap.latLon(of: LocalPoint(x: end.x + d * sin(away), y: end.y + d * cos(away)))
+            positions.append(MobilePosition(mobileId: "A", timestamp: Date(timeIntervalSince1970: Double(299 + t)),
+                                            latitude: latLon[0], longitude: latLon[1],
+                                            speed: speed, course: nil, accuracy: 5))
+        }
+        return (positions, .identified(lineId: line("5").id, variantId: variant.id))
+    }
+
+    /// Walking away from the route: the passenger got off.
+    func testWalkingAwayFromTheRouteEndsTheTrip() {
+        let (positions, line) = rideThenLeave(speed: 1.3, seconds: 90)
+        XCTAssertTrue(identifier.hasLeftBus(positions, line: line))
+    }
+
+    /// Same walk, but after 30 s only: too early to tell.
+    func testShortWalkDoesNotEndTheTrip() {
+        let (positions, line) = rideThenLeave(speed: 1.3, seconds: 30)
+        XCTAssertFalse(identifier.hasLeftBus(positions, line: line))
+    }
+
+    /// Bus stopped for 3 minutes on its route: slow, but still the same trip.
+    func testStoppedBusDoesNotEndTheTrip() {
+        let (positions, line) = rideThenLeave(speed: 0, seconds: 180)
+        XCTAssertFalse(identifier.hasLeftBus(positions, line: line))
+    }
+
+    /// Bus on a detour: off its route, but too fast for a pedestrian.
+    func testFastDetourDoesNotEndTheTrip() {
+        let (positions, line) = rideThenLeave(speed: 8, seconds: 90)
+        XCTAssertFalse(identifier.hasLeftBus(positions, line: line))
+    }
+
     /// EXG-EF-03: share of trips where the right line is identified, by trip duration.
     /// One trip on every variant of every regular line, from a random starting point.
     /// Shared streets make short trips ambiguous: the requirement (90%) is not met on
