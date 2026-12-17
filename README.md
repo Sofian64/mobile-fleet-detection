@@ -1,5 +1,7 @@
 # mobile-fleet-detection
 
+<img src="docs/logo.jpeg" alt="App logo: a yellow bus with three connected phones" width="200">
+
 iOS app that detects fleets of mobiles: phones moving together (close
 positions, similar speed and heading), for example inside the same bus.
 
